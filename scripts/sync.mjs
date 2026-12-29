@@ -1,39 +1,53 @@
 #!/usr/bin/env node
 /**
  * Sincroniza as planilhas de planos (Google Sheets) e gera data/planos.json.
+ * Também baixa as fotos dos carros para assets/carros/.
  *
  * Uso: node scripts/sync.mjs   (Node 18+, sem dependências externas)
- *
- * Para incluir uma marca nova, some uma entrada em MARCAS.
- * Cada planilha precisa estar compartilhada como "qualquer pessoa com o link".
  */
 
-import { mkdir, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { access, mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SAIDA = join(RAIZ, 'data', 'planos.json');
+const DIR_FOTOS = join(RAIZ, 'assets', 'carros');
+const CAMINHO_FOTOS = 'assets/carros';
 
-/**
- * grupo:
- *   'modelo'          usa a coluna modelo como está
- *   'primeiraPalavra' primeira palavra de modelo/nome (Nissan, Renault)
- *   'deslocamento'    corta antes do primeiro token de cilindrada, ex. 2.0 (Arval)
- */
+/** marcaPadrao é usada quando não dá para descobrir a marca no texto. */
 const MARCAS = [
-  { id: 'vw-pf', nome: 'Volkswagen PF', planilha: '1PfEemQ0vJ4TlS-q-x9hfU-IK1AqUVPun8It_Wi7pzgE', gid: '2034069788', grupo: 'modelo' },
-  { id: 'vw-pj', nome: 'Volkswagen PJ', planilha: '1puuB21uOsC8-UXe4MpuGE_oSpgyj-tyoihT6u68InMk', gid: '0', grupo: 'modelo' },
-  { id: 'arval', nome: 'Arval', planilha: '12fxyRpNCbUB73I5-rjCEs3d_tpg0gYw0Ihd87KiCWOg', gid: '691004799', grupo: 'deslocamento' },
-  { id: 'assine-car', nome: 'Assine Car', planilha: '1l6exo6brmYVMm-16zhIt7MDiJp7YxGrGZd2-kYk4a7k', gid: '1489579420', grupo: 'modelo' },
-  { id: 'gac', nome: 'GAC', planilha: '1xvD_QyO9opePn2X-Z2fHZGySOPm9AgQ7EbUcwoddjPo', gid: '676006877', grupo: 'modelo' },
-  { id: 'gm-fleet', nome: 'GM Fleet', planilha: '1AZiK2C7FjZ_-lNSJ-3fICfWB7hzRnEU8a_WCGgmubak', gid: '1332991446', grupo: 'modelo' },
-  { id: 'gwm', nome: 'GWM', planilha: '1y9wBzxq6mb3OItBQ6IjrOpGW2t5QV8EADekDfLtkbRw', gid: '676006877', grupo: 'modelo' },
-  { id: 'nissan', nome: 'Nissan', planilha: '1pmK--_5SGVKW-LRXUK7TIjptP5DNxfYQMHS-cXA_rzw', gid: '1044813671', grupo: 'primeiraPalavra' },
-  { id: 'renault', nome: 'Renault', planilha: '1DCdRVsXEhDoelR9emH7q2J1vFnvAu4EDc6Lm-wceWZM', gid: '1489579420', grupo: 'primeiraPalavra' },
-  { id: 'geely', nome: 'Geely', planilha: '1euc84u2A-etjSllh_iutkAh0s_emnvhJe0wwxomL2uI', gid: '0', grupo: 'nome' },
-  { id: 'volvo', nome: 'Volvo', planilha: '1FgVXCyGyhqXyeXz3cYePDSZjRGgmJu9Jj6rAmasjeQQ', gid: '676006877', grupo: 'modelo' }
+  { id: 'vw-pf', nome: 'Volkswagen PF', marcaPadrao: 'Volkswagen', planilha: '1PfEemQ0vJ4TlS-q-x9hfU-IK1AqUVPun8It_Wi7pzgE', gid: '2034069788' },
+  { id: 'vw-pj', nome: 'Volkswagen PJ', marcaPadrao: 'Volkswagen', planilha: '1puuB21uOsC8-UXe4MpuGE_oSpgyj-tyoihT6u68InMk', gid: '0' },
+  { id: 'arval', nome: 'Arval', marcaPadrao: 'Audi', planilha: '12fxyRpNCbUB73I5-rjCEs3d_tpg0gYw0Ihd87KiCWOg', gid: '691004799' },
+  { id: 'assine-car', nome: 'Assine Car', marcaPadrao: '', planilha: '1l6exo6brmYVMm-16zhIt7MDiJp7YxGrGZd2-kYk4a7k', gid: '1489579420' },
+  { id: 'gac', nome: 'GAC', marcaPadrao: 'GAC', planilha: '1xvD_QyO9opePn2X-Z2fHZGySOPm9AgQ7EbUcwoddjPo', gid: '676006877' },
+  { id: 'gm-fleet', nome: 'GM Fleet', marcaPadrao: 'Chevrolet', planilha: '1AZiK2C7FjZ_-lNSJ-3fICfWB7hzRnEU8a_WCGgmubak', gid: '1332991446' },
+  { id: 'gwm', nome: 'GWM', marcaPadrao: 'GWM', planilha: '1y9wBzxq6mb3OItBQ6IjrOpGW2t5QV8EADekDfLtkbRw', gid: '676006877' },
+  { id: 'nissan', nome: 'Nissan', marcaPadrao: 'Nissan', planilha: '1pmK--_5SGVKW-LRXUK7TIjptP5DNxfYQMHS-cXA_rzw', gid: '1044813671' },
+  { id: 'renault', nome: 'Renault', marcaPadrao: 'Renault', planilha: '1DCdRVsXEhDoelR9emH7q2J1vFnvAu4EDc6Lm-wceWZM', gid: '1489579420' },
+  { id: 'geely', nome: 'Geely', marcaPadrao: 'Geely', planilha: '1euc84u2A-etjSllh_iutkAh0s_emnvhJe0wwxomL2uI', gid: '0' },
+  { id: 'volvo', nome: 'Volvo', marcaPadrao: 'Volvo', planilha: '1FgVXCyGyhqXyeXz3cYePDSZjRGgmJu9Jj6rAmasjeQQ', gid: '676006877' }
 ];
+
+/** Marcas que aparecem no começo do nome do carro (ordem importa: mais longas primeiro). */
+const MARCAS_CONHECIDAS = [
+  'Mercedes-Benz', 'Caoa Chery', 'Land Rover', 'Volkswagen', 'Chevrolet', 'Mitsubishi',
+  'Leapmotor', 'Citroën', 'Peugeot', 'Renault', 'Hyundai', 'Nissan', 'Toyota', 'Porsche',
+  'Jaguar', 'Suzuki', 'Omoda', 'Jaecoo', 'Geely', 'Volvo', 'Honda', 'Tank', 'Haval',
+  'Audi', 'Fiat', 'Ford', 'Jeep', 'Dodge', 'GWM', 'GAC', 'BMW', 'BYD', 'JAC', 'Kia',
+  'Mini', 'Ram', 'Toot'
+];
+
+/** Quando a planilha só traz o nome do carro, sem a marca. */
+const MARCA_POR_NOME = {
+  strada: 'Fiat', toro: 'Fiat', cronos: 'Fiat', pulse: 'Fiat', fastback: 'Fiat', mobi: 'Fiat', argo: 'Fiat',
+  'hr-v': 'Honda', city: 'Honda', civic: 'Honda', 'zr-v': 'Honda',
+  hb20: 'Hyundai', creta: 'Hyundai', tucson: 'Hyundai',
+  kait: 'Nissan', kicks: 'Nissan', versa: 'Nissan',
+  kwid: 'Renault', kardian: 'Renault', duster: 'Renault', boreal: 'Renault', kangoo: 'Renault', koleos: 'Renault'
+};
 
 const normalizar = (texto) => String(texto ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 const semAcento = (texto) => String(texto ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -74,13 +88,11 @@ async function baixarCsv(marca) {
   return texto;
 }
 
-function comecaPreco(celula) {
-  return /^pre[cç]o\s*\d{5,6}$/i.test(String(celula ?? '').trim());
-}
+const ehColunaPreco = (celula) => /^pre[cç]o\s*\d{5,6}$/i.test(String(celula ?? '').trim());
 
 function acharCabecalho(linhas) {
   for (let i = 0; i < Math.min(linhas.length, 15); i++) {
-    if ((linhas[i] || []).some(comecaPreco)) return i;
+    if ((linhas[i] || []).some(ehColunaPreco)) return i;
   }
   return -1;
 }
@@ -101,26 +113,92 @@ function converterPreco(bruto) {
 function lerDisponibilidade(valor) {
   const texto = normalizar(valor);
   if (!texto) return true;
-  if (['false', 'falso', 'nao', 'n', '0', 'indisponivel'].includes(texto)) return false;
-  return true;
+  return !['false', 'falso', 'nao', 'n', '0', 'indisponivel'].includes(texto);
 }
 
-function nomeDoGrupo(regra, texto) {
-  const limpo = limparEspacos(texto);
-  if (!limpo) return '';
-  if (regra === 'primeiraPalavra') return limpo.split(' ')[0];
-  if (regra === 'deslocamento') {
-    const partes = limpo.split(' ');
-    const corte = partes.findIndex((p) => /^\d+[.,]\d+/.test(p));
-    return (corte > 0 ? partes.slice(0, corte) : partes).join(' ');
+function titulo(texto) {
+  return texto.replace(/\S+/g, (palavra) => {
+    if (/\d/.test(palavra)) return palavra.toUpperCase();
+    if (palavra.length <= 3 && palavra === palavra.toUpperCase()) return palavra; // siglas: HR-V, ZR-V
+    return palavra.charAt(0).toUpperCase() + palavra.slice(1).toLowerCase();
+  });
+}
+
+function separarMarcaModelo(nomeBruto, marcaPadrao) {
+  const nome = limparEspacos(nomeBruto);
+  if (!nome) return { marcaCarro: marcaPadrao || '', modelo: '' };
+
+  let marcaCarro = '';
+  let resto = nome;
+
+  const nomeNorm = normalizar(nome);
+  for (const marca of MARCAS_CONHECIDAS) {
+    const alvo = normalizar(marca);
+    if (nomeNorm === alvo || nomeNorm.startsWith(alvo + ' ') || nomeNorm.startsWith(alvo + '-')) {
+      marcaCarro = marca;
+      resto = nome.slice(marca.length).trim();
+      break;
+    }
   }
-  return limpo;
+
+  const tokens = resto.split(/\s+/).filter(Boolean);
+  if (!marcaCarro) {
+    const primeiro = normalizar(tokens[0] || '');
+    if (MARCA_POR_NOME[primeiro]) marcaCarro = MARCA_POR_NOME[primeiro];
+  }
+  if (!marcaCarro) marcaCarro = marcaPadrao || '';
+
+  const ehMotor = (t) => /^\d+[.,]\d/.test(t) || /^\d+\/\d{2}$/.test(t) || /^\d+[.,]\d+[a-zA-Z]/.test(t);
+  const escolhidos = [];
+  for (const token of tokens) {
+    if (!token) continue;
+    if (ehMotor(token)) break;
+    if (escolhidos.length === 0) { escolhidos.push(token); continue; }
+    // segundo token só entra se for parte do nome do modelo (tem número, tipo 300, H6, B10, EX2, S10)
+    if (/\d/.test(token) && !/^\d+$/.test(token.replace(/[^\d]/g, '')) !== /^\d{2,3}$/.test(token)) {
+      if (/\d/.test(token) && token.length <= 4) { escolhidos.push(token); }
+    } else if (/\d/.test(token) && token.length <= 4) {
+      escolhidos.push(token);
+    }
+    break;
+  }
+
+  const modelo = titulo(escolhidos.join(' ').trim()) || titulo(tokens[0] || '');
+  return { marcaCarro: titulo(marcaCarro), modelo };
+}
+
+async function arquivoExiste(caminho) {
+  try { await access(caminho); return true; } catch { return false; }
+}
+
+async function espelharFoto(url) {
+  if (!url || !/^https?:\/\//i.test(url)) return { imagem: '', aviso: null };
+  const hash = createHash('sha1').update(url).digest('hex').slice(0, 12);
+  const extensao = /\.jpe?g(\?|$)/i.test(url) ? 'jpg' : /\.webp(\?|$)/i.test(url) ? 'webp' : 'png';
+  const nomeArquivo = `${hash}.${extensao}`;
+  const caminhoLocal = join(DIR_FOTOS, nomeArquivo);
+  if (await arquivoExiste(caminhoLocal)) return { imagem: `${CAMINHO_FOTOS}/${nomeArquivo}`, aviso: null };
+  try {
+    const resposta = await fetch(url, { redirect: 'follow', headers: { 'user-agent': 'carrera-signature-sync/1.0' } });
+    if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
+    const tipo = resposta.headers.get('content-type') || '';
+    if (!/^image\//i.test(tipo)) throw new Error(`resposta não é imagem (${tipo})`);
+    const bytes = Buffer.from(await resposta.arrayBuffer());
+    if (!bytes.length) throw new Error('imagem vazia');
+    await mkdir(DIR_FOTOS, { recursive: true });
+    await writeFile(caminhoLocal, bytes);
+    return { imagem: `${CAMINHO_FOTOS}/${nomeArquivo}`, aviso: null };
+  } catch (erro) {
+    return { imagem: url, aviso: `foto não baixada (${erro.message}): ${url}` };
+  }
 }
 
 async function sincronizar() {
   const versoes = [];
   const problemas = [];
+  const avisosFoto = [];
   const ids = new Set();
+  const cacheFoto = new Map();
 
   for (const marca of MARCAS) {
     let linhas;
@@ -182,13 +260,22 @@ async function sincronizar() {
       const descricao = limparEspacos(nome || [modeloBruto, versaoBruta, pack].filter(Boolean).join(' · '));
       if (!descricao) continue;
 
-      const grupo = nomeDoGrupo(marca.grupo, modeloBruto);
-      if (!grupo) continue;
+      const base = separarMarcaModelo(modeloBruto, marca.marcaPadrao);
+      const { marcaCarro, modelo } = base;
+      if (!modelo) continue;
 
-      const imagem = pegar(colunas.imagem);
+      const imagemOriginal = pegar(colunas.imagem);
+      let imagem = imagemOriginal;
+      if (imagemOriginal) {
+        if (!cacheFoto.has(imagemOriginal)) cacheFoto.set(imagemOriginal, await espelharFoto(imagemOriginal));
+        const resultado = cacheFoto.get(imagemOriginal);
+        imagem = resultado.imagem;
+        if (resultado.aviso) avisosFoto.push(resultado.aviso);
+      }
+
       const disponivel = lerDisponibilidade(colunas.disp == null ? '' : linha[colunas.disp]);
 
-      let id = `${marca.id}-${slug(grupo)}-${slug(descricao)}`;
+      let id = `${marca.id}-${slug(marcaCarro)}-${slug(modelo)}-${slug(descricao)}`;
       while (ids.has(id)) id += '-2';
       ids.add(id);
 
@@ -196,10 +283,11 @@ async function sincronizar() {
         id,
         marcaId: marca.id,
         marcaNome: marca.nome,
-        modelo: grupo,
+        marcaCarro,
+        modelo,
         versao: versaoBruta,
         descricao,
-        imagem: /^https?:\/\//i.test(imagem) ? imagem : '',
+        imagem,
         disponivel,
         ofertas
       });
@@ -220,7 +308,7 @@ async function sincronizar() {
   }
 
   versoes.sort((a, b) =>
-    a.marcaNome.localeCompare(b.marcaNome, 'pt-BR') ||
+    a.marcaCarro.localeCompare(b.marcaCarro, 'pt-BR') ||
     a.modelo.localeCompare(b.modelo, 'pt-BR') ||
     a.descricao.localeCompare(b.descricao, 'pt-BR')
   );
@@ -242,6 +330,10 @@ async function sincronizar() {
   await mkdir(dirname(SAIDA), { recursive: true });
   await writeFile(SAIDA, saida, 'utf8');
   console.log(`\ndata/planos.json gravado com ${versoes.length} versões e ${marcas.length} marcas.`);
+  if (avisosFoto.length) {
+    console.warn('\nAvisos de foto (usando a URL original no lugar):');
+    [...new Set(avisosFoto)].forEach((a) => console.warn(' - ' + a));
+  }
 }
 
 sincronizar().catch((erro) => {

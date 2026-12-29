@@ -30,17 +30,17 @@ jobs:
         with:
           node-version: 20
 
-      - name: Ler as planilhas e gerar data/planos.json
+      - name: Ler as planilhas, baixar fotos e gerar data/planos.json
         run: node scripts/sync.mjs
 
-      - name: Commitar se algum preço mudou
+      - name: Commitar se algum preço ou foto mudou
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/planos.json
+          git add data/planos.json assets/carros
           if git diff --cached --quiet; then
             echo "Sem mudanças nos planos."
           else
-            git commit -m "chore(dados): atualiza planos a partir das planilhas"
+            git commit -m "chore(dados): atualiza planos e fotos a partir das planilhas"
             git push
           fi
