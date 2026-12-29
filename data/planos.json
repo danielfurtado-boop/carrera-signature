@@ -1,5 +1,5 @@
 {
-  "atualizadoEm": "2026-12-29T14:52:13.975Z",
+  "atualizadoEm": "2026-12-29T14:58:02.311Z",
   "marcas": [{"id":"vw-pf","nome":"Volkswagen PF"},{"id":"vw-pj","nome":"Volkswagen PJ"},{"id":"arval","nome":"Arval"},{"id":"assine-car","nome":"Assine Car"},{"id":"gac","nome":"GAC"},{"id":"gm-fleet","nome":"GM Fleet"},{"id":"gwm","nome":"GWM"},{"id":"nissan","nome":"Nissan"},{"id":"renault","nome":"Renault"},{"id":"geely","nome":"Geely"},{"id":"volvo","nome":"Volvo"}],
   "versoes": [
     {"id":"arval-audi-a3-audi-a3-hatchback-2-0-performance-black-s-tronic-26-26-gold","marcaId":"arval","marcaNome":"Arval","marcaCarro":"Audi","modelo":"A3","versao":"","descricao":"AUDI A3 HATCHBACK 2.0 Performance Black S tronic 26/26 GOLD","imagem":"https://i.postimg.cc/CKPTJzSm/AUDI-A3.png","disponivel":true,"ofertas":[[1000,24,10835],[1000,36,9076],[1000,48,8358],[1500,24,11139],[1500,36,9241],[1500,48,8618],[2000,24,11315],[2000,36,9558],[2000,48,8862],[2500,24,11617],[2500,36,9762],[2500,48,9044],[3000,24,11900],[3000,36,10023],[3000,48,9266]]},
