@@ -1,20 +1,17 @@
 #!/usr/bin/env node
 /**
  * Sincroniza as planilhas de planos (Google Sheets) e gera data/planos.json.
- * Também baixa as fotos dos carros para assets/carros/.
  *
+ * A foto de cada carro é a própria URL da coluna `imagem` da planilha.
  * Uso: node scripts/sync.mjs   (Node 18+, sem dependências externas)
  */
 
-import { createHash } from 'node:crypto';
-import { access, mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SAIDA = join(RAIZ, 'data', 'planos.json');
-const DIR_FOTOS = join(RAIZ, 'assets', 'carros');
-const CAMINHO_FOTOS = 'assets/carros';
 
 /** marcaPadrao é usada quando não dá para descobrir a marca no texto. */
 const MARCAS = [
@@ -48,6 +45,9 @@ const MARCA_POR_NOME = {
   kait: 'Nissan', kicks: 'Nissan', versa: 'Nissan',
   kwid: 'Renault', kardian: 'Renault', duster: 'Renault', boreal: 'Renault', kangoo: 'Renault', koleos: 'Renault'
 };
+
+/** Grafias que fogem da regra padrão de caixa. */
+const CAIXA_ESPECIAL = { 'hr-v': 'HR-V', 'zr-v': 'ZR-V' };
 
 const normalizar = (texto) => String(texto ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 const semAcento = (texto) => String(texto ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -118,14 +118,21 @@ function lerDisponibilidade(valor) {
 
 const ehMotor = (t) => /^\d+[.,]\d/.test(t) || /^\d+\/\d{2}$/.test(t) || /^\d+[a-zA-Z]/.test(t);
 
-/** Deixa em Forma de Título, preservando siglas (HR-V, KWID maiúsculo curto) e códigos com número (EX2, B10, S10). */
-function titulo(texto) {
-  return texto.replace(/\S+/g, (palavra) => {
+/** Se o nome já vem com maiúsculas e minúsculas, mantém como está (T-Cross, Nivus).
+ *  Se vem todo em maiúsculas (ONIX, HR-V), arruma a caixa. */
+function ajustarCaixa(texto) {
+  const bruto = limparEspacos(texto);
+  if (!bruto) return '';
+  if (bruto !== bruto.toUpperCase()) return bruto;
+  return bruto.split(' ').map((palavra) => {
+    const especial = CAIXA_ESPECIAL[normalizar(palavra)];
+    if (especial) return especial;
     if (/\d/.test(palavra)) return palavra.toUpperCase();
-    const eSigla = palavra === palavra.toUpperCase() && (palavra.length <= 3 || palavra.includes('-') || palavra.length <= 5);
-    if (eSigla && /[A-Z]/i.test(palavra) && palavra.length <= 5) return palavra.toUpperCase();
+    if (palavra.includes('-')) {
+      return palavra.split('-').map((parte) => parte ? parte.charAt(0).toUpperCase() + parte.slice(1).toLowerCase() : parte).join('-');
+    }
     return palavra.charAt(0).toUpperCase() + palavra.slice(1).toLowerCase();
-  });
+  }).join(' ');
 }
 
 function separarMarcaModelo(nomeBruto, marcaPadrao) {
@@ -163,41 +170,13 @@ function separarMarcaModelo(nomeBruto, marcaPadrao) {
   }
 
   const modeloBase = escolhidos.join(' ') || tokens[0] || '';
-  return { marcaCarro: marcaCarro ? titulo(marcaCarro) : '', modelo: titulo(modeloBase) };
-}
-
-async function arquivoExiste(caminho) {
-  try { await access(caminho); return true; } catch { return false; }
-}
-
-async function espelharFoto(url) {
-  if (!url || !/^https?:\/\//i.test(url)) return { imagem: '', aviso: null };
-  const hash = createHash('sha1').update(url).digest('hex').slice(0, 12);
-  const extensao = /\.jpe?g(\?|$)/i.test(url) ? 'jpg' : /\.webp(\?|$)/i.test(url) ? 'webp' : 'png';
-  const nomeArquivo = `${hash}.${extensao}`;
-  const caminhoLocal = join(DIR_FOTOS, nomeArquivo);
-  if (await arquivoExiste(caminhoLocal)) return { imagem: `${CAMINHO_FOTOS}/${nomeArquivo}`, aviso: null };
-  try {
-    const resposta = await fetch(url, { redirect: 'follow', headers: { 'user-agent': 'carrera-signature-sync/1.0' } });
-    if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
-    const tipo = resposta.headers.get('content-type') || '';
-    if (!/^image\//i.test(tipo)) throw new Error(`resposta não é imagem (${tipo})`);
-    const bytes = Buffer.from(await resposta.arrayBuffer());
-    if (!bytes.length) throw new Error('imagem vazia');
-    await mkdir(DIR_FOTOS, { recursive: true });
-    await writeFile(caminhoLocal, bytes);
-    return { imagem: `${CAMINHO_FOTOS}/${nomeArquivo}`, aviso: null };
-  } catch (erro) {
-    return { imagem: url, aviso: `foto não baixada (${erro.message}): ${url}` };
-  }
+  return { marcaCarro, modelo: ajustarCaixa(modeloBase) };
 }
 
 async function sincronizar() {
   const versoes = [];
   const problemas = [];
-  const avisosFoto = [];
   const ids = new Set();
-  const cacheFoto = new Map();
 
   for (const marca of MARCAS) {
     let linhas;
@@ -262,15 +241,7 @@ async function sincronizar() {
       const { marcaCarro, modelo } = separarMarcaModelo(modeloBruto, marca.marcaPadrao);
       if (!modelo) continue;
 
-      const imagemOriginal = pegar(colunas.imagem);
-      let imagem = imagemOriginal;
-      if (imagemOriginal) {
-        if (!cacheFoto.has(imagemOriginal)) cacheFoto.set(imagemOriginal, await espelharFoto(imagemOriginal));
-        const resultado = cacheFoto.get(imagemOriginal);
-        imagem = resultado.imagem;
-        if (resultado.aviso) avisosFoto.push(resultado.aviso);
-      }
-
+      const imagem = pegar(colunas.imagem);
       const disponivel = lerDisponibilidade(colunas.disp == null ? '' : linha[colunas.disp]);
 
       let id = `${marca.id}-${slug(marcaCarro)}-${slug(modelo)}-${slug(descricao)}`;
@@ -285,7 +256,7 @@ async function sincronizar() {
         modelo,
         versao: versaoBruta,
         descricao,
-        imagem,
+        imagem: /^https?:\/\//i.test(imagem) ? imagem : '',
         disponivel,
         ofertas
       });
@@ -328,10 +299,6 @@ async function sincronizar() {
   await mkdir(dirname(SAIDA), { recursive: true });
   await writeFile(SAIDA, saida, 'utf8');
   console.log(`\ndata/planos.json gravado com ${versoes.length} versões e ${marcas.length} marcas.`);
-  if (avisosFoto.length) {
-    console.warn('\nAvisos de foto (usando a URL original no lugar):');
-    [...new Set(avisosFoto)].forEach((a) => console.warn(' - ' + a));
-  }
 }
 
 sincronizar().catch((erro) => {
