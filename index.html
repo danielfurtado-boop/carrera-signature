@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Carro por assinatura | Carrera Signature</title>
+  <meta name="description" content="Assine um carro 0km com proteção, IPVA, revisões e documentos inclusos. Escolha o modelo, a quilometragem e o prazo.">
+  <link rel="icon" href="assets/LOGO-SIGNATURE-PRETO.png">
+  <link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+<a class="pular" href="#ofertas">Pular para as ofertas</a>
+
+<header class="topbar" id="topbar">
+  <div class="wrap topbar__linha">
+    <a class="topbar__marca" href="#top" aria-label="Carrera Signature, início">
+      <img src="assets/LOGO-SIGNATURE-HORIZONTAL-BRANCO.png" alt="Carrera Signature">
+    </a>
+    <nav class="topbar__nav" aria-label="Navegação principal">
+      <a href="#ofertas">Ofertas</a>
+      <a href="#como-funciona">Como funciona</a>
+      <a href="#incluso">Tudo incluso</a>
+      <a href="#duvidas">Dúvidas</a>
+    </nav>
+    <a class="btn btn--ouro btn--pequeno" href="#ofertas">Escolher meu carro</a>
+  </div>
+</header>
+
+<main id="top">
+
+  <section class="hero">
+    <picture class="hero__foto">
+      <source media="(max-width: 760px)" srcset="assets/Novo%20Banner%20Site%20Mobile.png">
+      <img src="assets/Novo%20Banner%20Site.png" alt="">
+    </picture>
+    <div class="hero__veu"></div>
+    <div class="wrap hero__conteudo">
+      <p class="olho">Carrera Signature · carro por assinatura</p>
+      <h1>Carro novo,<br>zero dor de cabeça.</h1>
+      <p class="hero__texto">Assine um 0km com tudo incluso: proteção, IPVA, revisões e documentos. Você escolhe o modelo, a gente cuida do resto.</p>
+      <div class="hero__botoes">
+        <a class="btn btn--ouro" href="#ofertas">Escolher meu carro</a>
+        <a class="btn btn--vazado" href="#como-funciona">Como funciona?</a>
+      </div>
+      <ul class="selos">
+        <li>Carro 0km</li>
+        <li>IPVA e documentos</li>
+        <li>Proteção completa</li>
+        <li>Revisões inclusas</li>
+        <li>Zero entrada</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="secao secao--ofertas" id="ofertas">
+    <div class="wrap">
+      <header class="secao__topo">
+        <p class="olho">Ofertas de assinatura</p>
+        <h2>Escolha o carro ideal pra você</h2>
+        <p class="secao__apoio">Todos os modelos são 0km e já incluem proteção, IPVA, revisões e documentos na mensalidade.</p>
+      </header>
+
+      <div class="filtros">
+        <div class="pills" id="filtro-marcas" role="group" aria-label="Filtrar por marca"></div>
+        <label class="busca">
+          <span class="sr-only">Buscar modelo</span>
+          <input type="search" id="busca" placeholder="Buscar modelo (ex.: T-Cross)" autocomplete="off">
+        </label>
+      </div>
+
+      <p class="contagem" id="contagem" aria-live="polite"></p>
+
+      <div class="grade" id="grade"></div>
+      <p class="vazio" id="vazio" hidden>Nenhum modelo encontrado com esses filtros.</p>
+    </div>
+  </section>
+
+  <section class="secao secao--escura" id="como-funciona">
+    <div class="wrap">
+      <header class="secao__topo">
+        <p class="olho">Passo a passo</p>
+        <h2>Assinar é simples. A gente te mostra.</h2>
+        <p class="secao__apoio">Em 4 passos você sai dirigindo um carro novo, sem burocracia, sem fila.</p>
+      </header>
+      <ol class="passos-lista">
+        <li><span class="passos-lista__n">01</span><h3>Fale com a gente</h3><p>Converse com um consultor e conheça a condição ideal para você.</p></li>
+        <li><span class="passos-lista__n">02</span><h3>Monte seu plano</h3><p>Escolha modelo, versão, prazo e a franquia que combina com você.</p></li>
+        <li><span class="passos-lista__n">03</span><h3>Aprovação rápida</h3><p>Análise de cadastro com retorno em até 48 horas.</p></li>
+        <li><span class="passos-lista__n">04</span><h3>Agende a retirada</h3><p>Escolha onde e quando quer retirar seu novo carro 0km.</p></li>
+      </ol>
+      <div class="secao__acao">
+        <a class="btn btn--ouro" href="#ofertas">Quero começar agora</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="secao" id="incluso">
+    <div class="wrap">
+      <header class="secao__topo">
+        <p class="olho">Vantagens</p>
+        <h2>Tudo que você ganha ao assinar</h2>
+        <p class="secao__apoio">E tudo que você deixa de se preocupar.</p>
+      </header>
+      <div class="beneficios">
+        <article class="beneficio"><h3>Economize até 20%</h3><p>Some financiamento, seguro, IPVA, manutenção e depreciação. Na assinatura, tudo já está na mensalidade.</p></article>
+        <article class="beneficio"><h3>Esquece a burocracia</h3><p>IPVA, licenciamento, emplacamento, seguro e revisões: tudo por nossa conta. Você assina e dirige.</p></article>
+        <article class="beneficio"><h3>Previsibilidade total</h3><p>Sem surpresas no fim do mês. Sem boleto de oficina. Uma mensalidade fixa e previsível.</p></article>
+        <article class="beneficio"><h3>Sempre a última geração</h3><p>Tecnologia e segurança atualizados. No fim do contrato, troque por um modelo novo.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <section class="secao secao--ofertas" id="duvidas">
+    <div class="wrap wrap--estreito">
+      <header class="secao__topo">
+        <p class="olho">Perguntas frequentes</p>
+        <h2>Tire todas as suas dúvidas</h2>
+        <p class="secao__apoio">As perguntas mais comuns, respondidas de forma direta.</p>
+      </header>
+      <div class="faq">
+        <details>
+          <summary>O que é e como funciona o carro por assinatura Carrera Signature?</summary>
+          <p>É um serviço de locação de longo prazo em que você paga uma mensalidade fixa para usar um carro 0km. Você não se preocupa com desvalorização, IPVA ou revisões: escolhe o modelo, o plano de quilometragem e o prazo.</p>
+        </details>
+        <details>
+          <summary>O que exatamente está incluso na mensalidade?</summary>
+          <p>Proteção completa, IPVA, licenciamento, emplacamento, revisões e manutenção. Seu custo fixo é a mensalidade, mais o combustível.</p>
+        </details>
+        <details>
+          <summary>Como funciona o limite de quilometragem mensal?</summary>
+          <p>Cada plano tem uma franquia mensal de quilometragem, que aparece ao escolher o carro, o prazo e o tempo de contrato. O consultor confirma o limite e as condições de excedente no fechamento.</p>
+        </details>
+        <details>
+          <summary>Qual é o prazo mínimo de contrato?</summary>
+          <p>A partir de 12 meses, variando conforme o modelo e a franquia escolhidos. Os prazos disponíveis aparecem na oferta de cada carro.</p>
+        </details>
+        <details>
+          <summary>Pessoa Jurídica (PJ) pode assinar?</summary>
+          <p>Sim. Há planos para pessoa física e para empresas, com condições e faixas específicas para CNPJ.</p>
+        </details>
+        <details>
+          <summary>Quem pode dirigir o veículo assinado?</summary>
+          <p>Os condutores autorizados no contrato. Informe ao consultor quem vai dirigir para incluir no cadastro.</p>
+        </details>
+        <details>
+          <summary>Motorista de aplicativo pode assinar?</summary>
+          <p>Não. A Carrera Signature é destinada a uso particular e não está disponível para motoristas de aplicativo.</p>
+        </details>
+        <details>
+          <summary>Existe análise de crédito para contratar?</summary>
+          <p>Sim. O cadastro passa por análise de crédito, com retorno em até 48 horas.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <section class="chamada">
+    <div class="wrap chamada__linha">
+      <div>
+        <h2>Pronto pra dirigir sem preocupação?</h2>
+        <p>Escolha seu carro e comece sua assinatura hoje mesmo.</p>
+      </div>
+      <a class="btn btn--ouro" href="#ofertas">Escolher meu carro</a>
+    </div>
+  </section>
+
+</main>
+
+<footer class="rodape">
+  <div class="wrap rodape__linha">
+    <div class="rodape__marca">
+      <img src="assets/LOGO-SIGNATURE-HORIZONTAL-BRANCO.png" alt="Carrera Signature">
+      <p>Nossos consultores respondem em até 2 horas úteis.</p>
+      <p class="rodape__selo">Carrera · +20 anos no mercado automotivo</p>
+    </div>
+    <div class="rodape__legal">
+      <p>(*) As informações, preços, imagens e descrições apresentadas são meramente ilustrativas e sujeitas a alterações sem aviso prévio.</p>
+      <p>A disponibilidade do veículo e as condições finais dependem de análise de crédito e da oferta vigente no momento da contratação.</p>
+      <p class="rodape__proto">Protótipo em validação · valores conforme as planilhas de planos, atualizados em <span id="atualizado-em">—</span>.</p>
+    </div>
+  </div>
+</footer>
+
+<!-- Painel de planos -->
+<div class="modal" id="modal-planos" hidden>
+  <div class="modal__fundo" data-fechar></div>
+  <div class="modal__caixa" role="dialog" aria-modal="true" aria-labelledby="planos-titulo" tabindex="-1">
+    <header class="modal__cabeca">
+      <div>
+        <p class="olho" id="planos-marca"></p>
+        <h2 id="planos-titulo"></h2>
+      </div>
+      <button type="button" class="modal__x" data-fechar aria-label="Fechar planos">✕</button>
+    </header>
+
+    <div class="modal__rolo">
+      <label class="campo">
+        <span>Versão</span>
+        <select id="seletor-versao"></select>
+      </label>
+
+      <div class="abas" role="tablist" aria-label="Como escolher o plano">
+        <button type="button" role="tab" id="aba-plano" aria-controls="painel-plano" aria-selected="true" data-aba="plano">Por plano</button>
+        <button type="button" role="tab" id="aba-orcamento" aria-controls="painel-orcamento" aria-selected="false" data-aba="orcamento">Por orçamento</button>
+      </div>
+
+      <section id="painel-plano" role="tabpanel" aria-labelledby="aba-plano" class="aba">
+        <div class="escolhas">
+          <label class="campo"><span>Quilometragem</span><select id="select-km"></select></label>
+          <label class="campo"><span>Tempo de contrato</span><select id="select-prazo"></select></label>
+        </div>
+        <div class="preco-box">
+          <p class="preco-box__rotulo">Mensalidade</p>
+          <p class="preco-box__valor" id="preco-valor"></p>
+          <p class="preco-box__condicao" id="preco-condicao"></p>
+        </div>
+        <ul class="inclusos">
+          <li>Proteção completa</li>
+          <li>IPVA e licenciamento</li>
+          <li>Revisões e manutenção</li>
+          <li>Documentos e emplacamento</li>
+        </ul>
+        <button type="button" class="btn btn--ouro btn--bloco" id="ir-formulario">Continuar com este plano</button>
+      </section>
+
+      <section id="painel-orcamento" role="tabpanel" aria-labelledby="aba-orcamento" class="aba" hidden>
+        <div class="escolhas">
+          <label class="campo"><span>Valor mínimo (R$/mês)</span><input id="orc-min" type="number" min="0" step="100" inputmode="numeric"></label>
+          <label class="campo"><span>Valor máximo (R$/mês)</span><input id="orc-max" type="number" min="0" step="100" inputmode="numeric"></label>
+        </div>
+        <h3 class="aba__titulo">Combinações dentro da faixa</h3>
+        <div id="orc-lista"></div>
+        <h3 class="aba__titulo">Outros modelos nesta faixa</h3>
+        <div id="orc-outros"></div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- Formulário de aviso -->
+<div class="modal" id="modal-formulario" hidden>
+  <div class="modal__fundo" data-fechar></div>
+  <div class="modal__caixa modal__caixa--form" role="dialog" aria-modal="true" aria-labelledby="form-titulo" tabindex="-1">
+    <header class="modal__cabeca">
+      <div>
+        <p class="olho">Aviso de oferta</p>
+        <h2 id="form-titulo">Fale com um consultor</h2>
+      </div>
+      <button type="button" class="modal__x" data-fechar aria-label="Fechar formulário">✕</button>
+    </header>
+
+    <div class="modal__rolo">
+      <div class="progresso" id="passos">
+        <span id="passos-texto">Etapa 1 de 3</span>
+        <div class="progresso__barra"><i id="passos-progresso"></i></div>
+      </div>
+
+      <!-- Etapa 1 -->
+      <section class="etapa" data-etapa="1">
+        <h3 class="etapa__titulo">Antes de começar</h3>
+        <div class="alerta">
+          <p><strong>A Carrera Signature é um programa de assinatura com prazo mínimo de 12 meses</strong>, para uso particular, e <strong>não está disponível para motoristas de aplicativo</strong> (Uber, 99, iFood e afins).</p>
+        </div>
+
+        <fieldset class="grupo">
+          <legend>Você vai usar o carro para aplicativo?</legend>
+          <label class="opcao"><input type="radio" name="usa-app" value="nao"><span>Não, é para uso particular</span></label>
+          <label class="opcao"><input type="radio" name="usa-app" value="sim"><span>Sim, trabalho com aplicativo</span></label>
+        </fieldset>
+
+        <label class="marcador">
+          <input type="checkbox" id="elegibilidade">
+          <span>Entendi que o prazo mínimo é de 12 meses e que o programa não é destinado a motorista de aplicativo.</span>
+        </label>
+
+        <div class="negado" id="negado" hidden role="alert">
+          <h4>Não é possível seguir com a assinatura</h4>
+          <p>Nossa assinatura é destinada a uso particular e não está disponível para motoristas de aplicativo. Fale com um consultor para conhecer outras opções.</p>
+          <button type="button" class="btn btn--linha btn--pequeno" id="negado-voltar">Voltar e corrigir</button>
+        </div>
+
+        <div class="etapa__acoes">
+          <button type="button" class="btn btn--ouro btn--bloco" id="btn-etapa1" disabled>Continuar</button>
+        </div>
+      </section>
+
+      <!-- Etapa 2 -->
+      <section class="etapa" data-etapa="2" hidden>
+        <h3 class="etapa__titulo">Seus dados</h3>
+
+        <fieldset class="segmento">
+          <legend>Tipo de cadastro</legend>
+          <label><input type="radio" name="tipo-doc" value="pf" checked><span>Pessoa física</span></label>
+          <label><input type="radio" name="tipo-doc" value="pj"><span>Pessoa jurídica</span></label>
+        </fieldset>
+
+        <div class="campos">
+          <label class="campo campo--inteiro"><span>Nome completo</span><input id="nome" type="text" autocomplete="name"><p class="erro" data-erro="nome" hidden></p></label>
+          <label class="campo"><span>E-mail</span><input id="email" type="email" autocomplete="email"><p class="erro" data-erro="email" hidden></p></label>
+          <label class="campo"><span>Telefone</span><input id="telefone" type="tel" inputmode="tel" autocomplete="tel" placeholder="(11) 99999-9999"><p class="erro" data-erro="telefone" hidden></p></label>
+          <label class="campo"><span>Cidade de residência</span><input id="cidade" type="text" autocomplete="address-level2"><p class="erro" data-erro="cidade" hidden></p></label>
+          <label class="campo"><span id="doc-label">CPF</span><input id="documento" type="text" inputmode="numeric"><p class="erro" data-erro="documento" hidden></p></label>
+          <label class="campo"><span id="faixa-label">Faixa salarial</span><select id="faixa"></select><p class="erro" data-erro="faixa" hidden></p></label>
+          <label class="campo campo--inteiro"><span>Comprovação de renda</span><select id="comprovacao"></select><small>A comprovação é solicitada depois pelo consultor; neste formulário você só indica o tipo de documento.</small><p class="erro" data-erro="comprovacao" hidden></p></label>
+        </div>
+
+        <div class="etapa__acoes etapa__acoes--duplas">
+          <button type="button" class="btn btn--linha" id="btn-voltar-2">Voltar</button>
+          <button type="button" class="btn btn--ouro" id="btn-etapa2">Continuar</button>
+        </div>
+      </section>
+
+      <!-- Etapa 3 -->
+      <section class="etapa" data-etapa="3" hidden>
+        <h3 class="etapa__titulo">Confirme seu aviso</h3>
+
+        <div class="resumo">
+          <p class="resumo__rotulo">Plano escolhido</p>
+          <div class="escolhas">
+            <label class="campo"><span>Versão</span><select id="rev-versao"></select></label>
+            <label class="campo"><span>Quilometragem</span><select id="rev-km"></select></label>
+            <label class="campo"><span>Tempo de contrato</span><select id="rev-prazo"></select></label>
+          </div>
+          <p class="resumo__preco" id="rev-preco"></p>
+          <p class="resumo__condicao" id="rev-condicao"></p>
+        </div>
+
+        <div class="resumo resumo--dados">
+          <p class="resumo__rotulo">Seus dados</p>
+          <dl class="dados-lista" id="rev-dados"></dl>
+          <button type="button" class="btn btn--linha btn--pequeno" id="btn-editar-dados">Editar dados</button>
+        </div>
+
+        <p class="nota">Este envio é um aviso de interesse: não garante a oferta, o preço nem a disponibilidade do veículo. Um consultor confirma as condições com você.</p>
+
+        <label class="marcador">
+          <input type="checkbox" id="lgpd">
+          <span>Autorizo o contato e o uso dos meus dados pela Carrera Signature para análise de cadastro e apresentação de ofertas, conforme a LGPD. Entendo que este envio não é uma contratação.</span>
+        </label>
+        <p class="erro" id="erro-lgpd" hidden>É preciso autorizar o uso dos dados para enviar.</p>
+
+        <div class="etapa__acoes">
+          <button type="button" class="btn btn--ouro btn--bloco" id="btn-enviar">Quero receber este aviso</button>
+        </div>
+      </section>
+
+      <!-- Sucesso -->
+      <section class="etapa" data-etapa="sucesso" hidden>
+        <div class="sucesso">
+          <p class="sucesso__selo">Aviso registrado</p>
+          <h3 class="sucesso__titulo">Recebemos seu interesse</h3>
+          <p>Um consultor vai te chamar em até 2 horas úteis para confirmar as condições com você.</p>
+          <p class="sucesso__protocolo">Protocolo <strong id="protocolo"></strong></p>
+          <p class="nota">Protótipo: nenhum dado foi enviado.</p>
+          <button type="button" class="btn btn--ouro btn--bloco" id="btn-fim">Fechar</button>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script src="js/app.js" defer></script>
+</body>
+</html>
