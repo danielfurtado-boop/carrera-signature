@@ -161,22 +161,35 @@
 
     var foto = document.createElement('div');
     foto.className = 'card__foto';
+
+    function fotoVazia() {
+      foto.innerHTML = '';
+      foto.classList.add('card__foto--vazia');
+      foto.textContent = g.titulo;
+    }
+
     if (v.imagem) {
       var img = document.createElement('img');
-      img.src = v.imagem;
+      var tentativa = 0;
       img.alt = g.titulo;
       img.loading = 'lazy';
       img.decoding = 'async';
       img.referrerPolicy = 'no-referrer';
       img.addEventListener('error', function () {
-        img.remove();
-        foto.classList.add('card__foto--vazia');
-        foto.textContent = g.titulo;
+        tentativa++;
+        if (tentativa === 1) {
+          img.referrerPolicy = 'origin';
+          img.src = v.imagem;
+        } else if (tentativa === 2) {
+          img.src = v.imagem + (v.imagem.indexOf('?') >= 0 ? '&' : '?') + 'cache=' + Date.now();
+        } else {
+          fotoVazia();
+        }
       });
+      img.src = v.imagem;
       foto.appendChild(img);
     } else {
-      foto.classList.add('card__foto--vazia');
-      foto.textContent = g.titulo;
+      fotoVazia();
     }
 
     var qtd = g.versoes.length;
