@@ -116,10 +116,14 @@ function lerDisponibilidade(valor) {
   return !['false', 'falso', 'nao', 'n', '0', 'indisponivel'].includes(texto);
 }
 
+const ehMotor = (t) => /^\d+[.,]\d/.test(t) || /^\d+\/\d{2}$/.test(t) || /^\d+[a-zA-Z]/.test(t);
+
+/** Deixa em Forma de Título, preservando siglas (HR-V, KWID maiúsculo curto) e códigos com número (EX2, B10, S10). */
 function titulo(texto) {
   return texto.replace(/\S+/g, (palavra) => {
     if (/\d/.test(palavra)) return palavra.toUpperCase();
-    if (palavra.length <= 3 && palavra === palavra.toUpperCase()) return palavra; // siglas: HR-V, ZR-V
+    const eSigla = palavra === palavra.toUpperCase() && (palavra.length <= 3 || palavra.includes('-') || palavra.length <= 5);
+    if (eSigla && /[A-Z]/i.test(palavra) && palavra.length <= 5) return palavra.toUpperCase();
     return palavra.charAt(0).toUpperCase() + palavra.slice(1).toLowerCase();
   });
 }
@@ -148,23 +152,18 @@ function separarMarcaModelo(nomeBruto, marcaPadrao) {
   }
   if (!marcaCarro) marcaCarro = marcaPadrao || '';
 
-  const ehMotor = (t) => /^\d+[.,]\d/.test(t) || /^\d+\/\d{2}$/.test(t) || /^\d+[.,]\d+[a-zA-Z]/.test(t);
   const escolhidos = [];
   for (const token of tokens) {
     if (!token) continue;
     if (ehMotor(token)) break;
     if (escolhidos.length === 0) { escolhidos.push(token); continue; }
-    // segundo token só entra se for parte do nome do modelo (tem número, tipo 300, H6, B10, EX2, S10)
-    if (/\d/.test(token) && !/^\d+$/.test(token.replace(/[^\d]/g, '')) !== /^\d{2,3}$/.test(token)) {
-      if (/\d/.test(token) && token.length <= 4) { escolhidos.push(token); }
-    } else if (/\d/.test(token) && token.length <= 4) {
-      escolhidos.push(token);
-    }
+    // só aceita um segundo termo quando ele faz parte do nome do carro (300, H6, B10, EX2)
+    if (/\d/.test(token) && token.length <= 4 && !ehMotor(token)) escolhidos.push(token);
     break;
   }
 
-  const modelo = titulo(escolhidos.join(' ').trim()) || titulo(tokens[0] || '');
-  return { marcaCarro: titulo(marcaCarro), modelo };
+  const modeloBase = escolhidos.join(' ') || tokens[0] || '';
+  return { marcaCarro: marcaCarro ? titulo(marcaCarro) : '', modelo: titulo(modeloBase) };
 }
 
 async function arquivoExiste(caminho) {
@@ -260,8 +259,7 @@ async function sincronizar() {
       const descricao = limparEspacos(nome || [modeloBruto, versaoBruta, pack].filter(Boolean).join(' · '));
       if (!descricao) continue;
 
-      const base = separarMarcaModelo(modeloBruto, marca.marcaPadrao);
-      const { marcaCarro, modelo } = base;
+      const { marcaCarro, modelo } = separarMarcaModelo(modeloBruto, marca.marcaPadrao);
       if (!modelo) continue;
 
       const imagemOriginal = pegar(colunas.imagem);
