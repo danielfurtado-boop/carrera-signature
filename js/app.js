@@ -1,6 +1,8 @@
 (function () {
   'use strict';
 
+  var POR_PAGINA = 12;
+
   var moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
   var numero = new Intl.NumberFormat('pt-BR');
 
@@ -9,6 +11,7 @@
 
   var el = {
     grade: $('#grade'), vazio: $('#vazio'), contagem: $('#contagem'), pills: $('#filtro-marcas'), busca: $('#busca'),
+    valorMin: $('#valor-min'), valorMax: $('#valor-max'), verMais: $('#ver-mais'),
     topbar: $('#topbar'), atualizado: $('#atualizado-em'),
     modalPlanos: $('#modal-planos'), planosMarca: $('#planos-marca'), planosTitulo: $('#planos-titulo'),
     seletorVersao: $('#seletor-versao'), abas: $$('.abas [role="tab"]'),
@@ -31,7 +34,7 @@
   };
 
   var estado = {
-    dados: null, grupos: [], marca: 'todas', busca: '',
+    dados: null, grupos: [], marca: 'todas', busca: '', precoMin: null, precoMax: null, visiveis: POR_PAGINA,
     grupo: null, versaoId: null, km: null, prazo: null, aba: 'plano',
     planoForm: null, travas: 0
   };
@@ -64,18 +67,26 @@
     var mapa = {};
     versoes.forEach(function (v) {
       if (!v.disponivel || !v.ofertas || !v.ofertas.length) return;
-      var chave = v.marcaId + '|' + v.modelo;
-      if (!mapa[chave]) mapa[chave] = { chave: chave, marcaId: v.marcaId, marcaNome: v.marcaNome, modelo: v.modelo, versoes: [] };
+      var carro = v.marcaCarro || '';
+      var nome = v.modelo || 'Modelo';
+      var chave = carro + '|' + nome;
+      if (!mapa[chave]) {
+        mapa[chave] = { chave: chave, marcaCarro: carro, modelo: nome, titulo: (carro ? carro + ' ' : '') + nome, versoes: [] };
+      }
       mapa[chave].versoes.push(v);
     });
     var grupos = Object.keys(mapa).map(function (k) { return mapa[k]; });
     grupos.forEach(function (g) {
       g.versoes.forEach(function (v) { v.menor = menorOferta(v); });
-      g.versoes.sort(function (a, b) { return a.menor.preco - b.menor.preco || a.descricao.localeCompare(b.descricao, 'pt-BR'); });
+      g.versoes.sort(function (a, b) {
+        return a.menor.preco - b.menor.preco || a.descricao.localeCompare(b.descricao, 'pt-BR');
+      });
       g.versaoMenor = g.versoes[0];
       g.menor = g.versaoMenor.menor;
     });
-    grupos.sort(function (a, b) { return a.menor.preco - b.menor.preco || a.modelo.localeCompare(b.modelo, 'pt-BR'); });
+    grupos.sort(function (a, b) {
+      return a.menor.preco - b.menor.preco || a.titulo.localeCompare(b.titulo, 'pt-BR');
+    });
     return grupos;
   }
 
@@ -102,6 +113,12 @@
   }
 
   function montarPills() {
+    var marcas = [];
+    estado.grupos.forEach(function (g) {
+      if (g.marcaCarro && marcas.indexOf(g.marcaCarro) < 0) marcas.push(g.marcaCarro);
+    });
+    marcas.sort(function (a, b) { return a.localeCompare(b, 'pt-BR'); });
+
     el.pills.innerHTML = '';
     var todas = document.createElement('button');
     todas.type = 'button';
@@ -110,13 +127,13 @@
     todas.dataset.marca = 'todas';
     todas.setAttribute('aria-pressed', 'true');
     el.pills.appendChild(todas);
-    (estado.dados.marcas || []).forEach(function (m) {
-      if (!estado.grupos.some(function (g) { return g.marcaId === m.id; })) return;
+
+    marcas.forEach(function (m) {
       var b = document.createElement('button');
       b.type = 'button';
       b.className = 'pill';
-      b.textContent = m.nome;
-      b.dataset.marca = m.id;
+      b.textContent = m;
+      b.dataset.marca = m;
       b.setAttribute('aria-pressed', 'false');
       el.pills.appendChild(b);
     });
@@ -124,10 +141,15 @@
 
   function gruposFiltrados() {
     var termo = estado.busca.trim().toLowerCase();
+    var min = estado.precoMin;
+    var max = estado.precoMax;
+    if (min != null && max != null && min > max) { var t = min; min = max; max = t; }
     return estado.grupos.filter(function (g) {
-      if (estado.marca !== 'todas' && g.marcaId !== estado.marca) return false;
+      if (estado.marca !== 'todas' && g.marcaCarro !== estado.marca) return false;
+      if (min != null && g.menor.preco < min) return false;
+      if (max != null && g.menor.preco > max) return false;
       if (!termo) return true;
-      var texto = (g.modelo + ' ' + g.versoes.map(function (v) { return v.descricao; }).join(' ')).toLowerCase();
+      var texto = (g.titulo + ' ' + g.versoes.map(function (v) { return v.descricao; }).join(' ')).toLowerCase();
       return texto.indexOf(termo) >= 0;
     });
   }
@@ -142,31 +164,32 @@
     if (v.imagem) {
       var img = document.createElement('img');
       img.src = v.imagem;
-      img.alt = v.descricao;
+      img.alt = g.titulo;
       img.loading = 'lazy';
       img.decoding = 'async';
+      img.referrerPolicy = 'no-referrer';
       img.addEventListener('error', function () {
         img.remove();
         foto.classList.add('card__foto--vazia');
-        foto.textContent = g.modelo;
+        foto.textContent = g.titulo;
       });
       foto.appendChild(img);
     } else {
       foto.classList.add('card__foto--vazia');
-      foto.textContent = g.modelo;
+      foto.textContent = g.titulo;
     }
+
+    var qtd = g.versoes.length;
+    var nota = qtd === 1 ? '1 versão disponível' : qtd + ' versões disponíveis';
 
     var corpo = document.createElement('div');
     corpo.className = 'card__corpo';
     corpo.innerHTML =
-      '<p class="card__marca">' + escapar(g.marcaNome) + '</p>' +
-      '<h3 class="card__modelo">' + escapar(g.modelo) + '</h3>' +
+      '<h3 class="card__modelo">' + escapar(g.titulo) + '</h3>' +
       '<p class="card__versao">' + escapar(v.descricao) + '</p>' +
-      '<p class="card__preco">a partir de <strong>' + fmtPreco(g.menor.preco) + '</strong><span class="card__mes">/mês</span></p>' +
-      '<p class="card__condicao">' + condicao(g.menor.km, g.menor.prazo) + '</p>' +
+      '<p class="card__preco">a partir de <strong>' + fmtPreco(g.menor.preco) + '</strong><span>/mês</span></p>' +
       '<div class="card__acoes"><button type="button" class="btn btn--ouro btn--bloco" data-abrir="' + escapar(g.chave) + '">Ver planos</button>' +
-      (g.versoes.length > 1 ? '<span class="card__nota">' + g.versoes.length + ' versões disponíveis</span>' : '') +
-      '</div>';
+      '<span class="card__nota">' + nota + '</span></div>';
 
     artigo.appendChild(foto);
     artigo.appendChild(corpo);
@@ -179,7 +202,14 @@
     el.vazio.hidden = lista.length > 0;
     var totalVersoes = lista.reduce(function (s, g) { return s + g.versoes.length; }, 0);
     el.contagem.textContent = lista.length + (lista.length === 1 ? ' modelo' : ' modelos') + ' · ' + totalVersoes + (totalVersoes === 1 ? ' versão disponível' : ' versões disponíveis');
-    lista.forEach(function (g) { el.grade.appendChild(cartao(g)); });
+
+    var visiveis = lista.slice(0, estado.visiveis);
+    visiveis.forEach(function (g) { el.grade.appendChild(cartao(g)); });
+
+    var restantes = lista.length - visiveis.length;
+    var caixaMais = el.verMais.parentNode;
+    caixaMais.hidden = restantes <= 0;
+    if (restantes > 0) el.verMais.textContent = 'Ver mais modelos (+' + restantes + ')';
   }
 
   /* ---------- modais ---------- */
@@ -246,10 +276,15 @@
     return achou ? achou[2] : null;
   }
 
+  function rotuloVersao(v, g) {
+    var iguais = g.versoes.filter(function (x) { return x.descricao === v.descricao; }).length;
+    return v.descricao + (iguais > 1 ? ' · ' + v.marcaNome : '');
+  }
+
   function montarSeletorVersao() {
     var g = estado.grupo;
     el.seletorVersao.innerHTML = g.versoes.map(function (v) {
-      return '<option value="' + escapar(v.id) + '">' + escapar(v.descricao) + ' · a partir de ' + fmtPreco(v.menor.preco) + '/mês</option>';
+      return '<option value="' + escapar(v.id) + '">' + escapar(rotuloVersao(v, g)) + ' · a partir de ' + fmtPreco(v.menor.preco) + '/mês</option>';
     }).join('');
     el.seletorVersao.value = estado.versaoId;
   }
@@ -318,7 +353,7 @@
       var mostrados = outros.slice(0, 8);
       el.orcOutros.innerHTML = '<div class="combos">' + mostrados.map(function (g) {
         return '<button type="button" class="combo" data-abrir="' + escapar(g.chave) + '">' +
-          '<span class="combo__info"><strong>' + escapar(g.modelo) + '</strong><br><small>' + escapar(g.marcaNome) + ' · ' + condicao(g.menor.km, g.menor.prazo) + '</small></span>' +
+          '<span class="combo__info"><strong>' + escapar(g.titulo) + '</strong><br><small>' + condicao(g.menor.km, g.menor.prazo) + '</small></span>' +
           '<span class="combo__preco">' + fmtPreco(g.menor.preco) + '/mês</span></button>';
       }).join('') + '</div>' + (outros.length > mostrados.length ? '<p class="aviso-vazio">Mais ' + (outros.length - mostrados.length) + ' modelos nessa faixa.</p>' : '');
     }
@@ -331,8 +366,8 @@
     estado.versaoId = g.versaoMenor.id;
     estado.km = g.menor.km;
     estado.prazo = g.menor.prazo;
-    el.planosMarca.textContent = g.marcaNome;
-    el.planosTitulo.textContent = g.modelo;
+    el.planosMarca.textContent = 'Carrera Signature';
+    el.planosTitulo.textContent = g.titulo;
     montarSeletorVersao();
     montarOpcoesPlano();
     el.orcMin.value = '';
@@ -559,7 +594,7 @@
     if (n === 3) {
       var p = estado.planoForm;
       el.revVersao.innerHTML = p.grupo.versoes.map(function (v) {
-        return '<option value="' + escapar(v.id) + '">' + escapar(v.descricao) + '</option>';
+        return '<option value="' + escapar(v.id) + '">' + escapar(rotuloVersao(v, p.grupo)) + '</option>';
       }).join('');
       el.revVersao.value = p.versaoId;
       montarRevOpcoes();
@@ -650,16 +685,40 @@
 
   /* ---------- filtros e topo ---------- */
 
+  function aplicarFiltro() {
+    estado.visiveis = POR_PAGINA;
+    renderizar();
+  }
+
   el.pills.addEventListener('click', function (e) {
     var b = e.target.closest('.pill');
     if (!b) return;
     estado.marca = b.dataset.marca;
     $$('.pill', el.pills).forEach(function (p) { p.setAttribute('aria-pressed', p === b ? 'true' : 'false'); });
-    renderizar();
+    aplicarFiltro();
   });
 
   el.busca.addEventListener('input', function () {
     estado.busca = el.busca.value;
+    aplicarFiltro();
+  });
+
+  function lerValor(input) {
+    if (String(input.value).trim() === '') return null;
+    var n = Number(input.value);
+    return isFinite(n) ? n : null;
+  }
+  el.valorMin.addEventListener('input', function () {
+    estado.precoMin = lerValor(el.valorMin);
+    aplicarFiltro();
+  });
+  el.valorMax.addEventListener('input', function () {
+    estado.precoMax = lerValor(el.valorMax);
+    aplicarFiltro();
+  });
+
+  el.verMais.addEventListener('click', function () {
+    estado.visiveis += POR_PAGINA;
     renderizar();
   });
 
