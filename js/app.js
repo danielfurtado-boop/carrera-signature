@@ -2,6 +2,8 @@
   'use strict';
 
   var POR_PAGINA = 12;
+  var LIMITE_IMAGEM = 8000;
+  var MAX_TENTATIVAS = 3;
 
   var moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
   var numero = new Intl.NumberFormat('pt-BR');
@@ -154,6 +156,42 @@
     });
   }
 
+  /**
+   * Carrega uma imagem como o navegador faria num <img> comum, sem mexer em
+   * referrer. Cada tentativa tem um prazo: se a imagem não chegar nem falhar
+   * em LIMITE_IMAGEM ms, a tentativa é abandonada e outra começa com um
+   * parâmetro novo para evitar resposta negativa em cache.
+   */
+  function carregarFoto(url, aoCarregar, aoFalhar) {
+    var tentativa = 0;
+
+    function tentar() {
+      tentativa++;
+      var atual = url;
+      if (tentativa > 1) {
+        atual += (url.indexOf('?') >= 0 ? '&' : '?') + 't=' + tentativa + '-' + Date.now();
+      }
+      var sonda = new Image();
+      var encerrado = false;
+
+      function encerrar(ok) {
+        if (encerrado) return;
+        encerrado = true;
+        clearTimeout(relogio);
+        if (ok) aoCarregar(sonda);
+        else if (tentativa < MAX_TENTATIVAS) tentar();
+        else aoFalhar();
+      }
+
+      var relogio = setTimeout(function () { encerrar(false); }, LIMITE_IMAGEM);
+      sonda.onload = function () { encerrar(true); };
+      sonda.onerror = function () { encerrar(false); };
+      sonda.src = atual;
+    }
+
+    tentar();
+  }
+
   function cartao(g) {
     var v = g.versaoMenor;
     var artigo = document.createElement('article');
@@ -169,25 +207,11 @@
     }
 
     if (v.imagem) {
-      var img = document.createElement('img');
-      var tentativa = 0;
-      img.alt = g.titulo;
-      img.loading = 'lazy';
-      img.decoding = 'async';
-      img.referrerPolicy = 'no-referrer';
-      img.addEventListener('error', function () {
-        tentativa++;
-        if (tentativa === 1) {
-          img.referrerPolicy = 'origin';
-          img.src = v.imagem;
-        } else if (tentativa === 2) {
-          img.src = v.imagem + (v.imagem.indexOf('?') >= 0 ? '&' : '?') + 'cache=' + Date.now();
-        } else {
-          fotoVazia();
-        }
-      });
-      img.src = v.imagem;
-      foto.appendChild(img);
+      carregarFoto(v.imagem, function (sonda) {
+        sonda.alt = g.titulo;
+        sonda.className = 'card__foto-img';
+        foto.appendChild(sonda);
+      }, fotoVazia);
     } else {
       fotoVazia();
     }
