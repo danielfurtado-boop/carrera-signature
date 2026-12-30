@@ -39,7 +39,7 @@
     modalForm: $('#modal-formulario'), passosTexto: $('#passos-texto'), passosProgresso: $('#passos-progresso'),
     etapas: $$('.etapa', $('#modal-formulario')),
     elegibilidade: $('#elegibilidade'), negado: $('#negado'), negadoVoltar: $('#negado-voltar'), btnEtapa1: $('#btn-etapa1'),
-    btnVoltar2: $('#btn-voltar-2'), btnEtapa2: $('#btn-etapa-2'), btnEditarDados: $('#btn-editar-dados'),
+    btnVoltar2: $('#btn-voltar-2'), btnEtapa2: $('#btn-etapa2'), btnEditarDados: $('#btn-editar-dados'),
     revVersao: $('#rev-versao'), revKm: $('#rev-km'), revPrazo: $('#rev-prazo'), revPreco: $('#rev-preco'), revCondicao: $('#rev-condicao'), revDados: $('#rev-dados'),
     lgpd: $('#lgpd'), erroLgpd: $('#erro-lgpd'), btnEnviar: $('#btn-enviar'), protocolo: $('#protocolo'), btnFim: $('#btn-fim')
   };
