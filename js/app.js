@@ -172,38 +172,42 @@
 
   /* ---------- público (pessoa física / jurídica) ---------- */
 
-  /** Quais públicos existem neste carro. */
-  function segmentosDisponiveis(g) {
-    var pf = false;
-    var pj = false;
+  /**
+   * Como o preço se comporta neste carro:
+   *  - 'pf'        só tem preço de pessoa física
+   *  - 'pj'        só tem preço de pessoa jurídica
+   *  - 'ambos'     PF e PJ têm o mesmo preço (os dois botões ficam acesos e travados)
+   *  - 'exclusivo' PF e PJ têm preços separados (escolha fechada, começa em PF)
+   */
+  function infoSegmento(g) {
+    var temAmbos = false;
+    var temPf = false;
+    var temPj = false;
     g.versoes.forEach(function (v) {
       var s = v.segmento || 'ambos';
-      if (s === 'pf') pf = true;
-      else if (s === 'pj') pj = true;
-      else { pf = true; pj = true; }
+      if (s === 'pf') temPf = true;
+      else if (s === 'pj') temPj = true;
+      else temAmbos = true;
     });
-    return { pf: pf, pj: pj };
-  }
 
-  /** Seleção atual do carro. Começa com todos os públicos disponíveis ligados. */
-  function selecaoSegmento(g) {
-    var disp = segmentosDisponiveis(g);
-    var sel = estado.seg[g.chave];
-    if (!sel) sel = { pf: disp.pf, pj: disp.pj };
-    if (sel.pf && !disp.pf) sel.pf = false;
-    if (sel.pj && !disp.pj) sel.pj = false;
-    if (!sel.pf && !sel.pj) { sel.pf = disp.pf; sel.pj = disp.pj; }
-    estado.seg[g.chave] = sel;
-    return sel;
+    var dispPf = temAmbos || temPf;
+    var dispPj = temAmbos || temPj;
+
+    if (!dispPj) return { modo: 'pf', pf: true, pj: false, dispPf: true, dispPj: false };
+    if (!dispPf) return { modo: 'pj', pf: false, pj: true, dispPf: false, dispPj: true };
+    if (!temPf && !temPj) return { modo: 'ambos', pf: true, pj: true, dispPf: true, dispPj: true };
+
+    var escolha = estado.seg[g.chave] === 'pj' ? 'pj' : 'pf';
+    return { modo: 'exclusivo', pf: escolha === 'pf', pj: escolha === 'pj', dispPf: true, dispPj: true };
   }
 
   /** Versões que valem para o público selecionado. */
-  function versoesDoSegmento(g, sel) {
+  function versoesDoPublico(g, info) {
     return g.versoes.filter(function (v) {
       var s = v.segmento || 'ambos';
-      if (s === 'pf') return !!sel.pf;
-      if (s === 'pj') return !!sel.pj;
-      return true;
+      if (s === 'ambos') return true;
+      if (s === 'pf') return info.pf;
+      return info.pj;
     });
   }
 
@@ -219,9 +223,9 @@
     return Object.keys(vistas).length;
   }
 
-  function rotuloPublico(sel) {
-    if (sel.pf && sel.pj) return 'Pessoa Física e Pessoa Jurídica';
-    return sel.pf ? 'Pessoa Física' : 'Pessoa Jurídica';
+  function rotuloPublico(info) {
+    if (info.pf && info.pj) return 'Pessoa Física e Pessoa Jurídica';
+    return info.pf ? 'Pessoa Física' : 'Pessoa Jurídica';
   }
 
   /**
@@ -261,9 +265,8 @@
   }
 
   function cartao(g) {
-    var disp = segmentosDisponiveis(g);
-    var sel = selecaoSegmento(g);
-    var lista = versoesDoSegmento(g, sel);
+    var info = infoSegmento(g);
+    var lista = versoesDoPublico(g, info);
     var v = versaoMaisBarata(lista) || g.versaoMenor;
 
     var artigo = document.createElement('article');
@@ -292,11 +295,21 @@
     var nota = qtd === 1 ? '1 versão disponível' : qtd + ' versões disponíveis';
     var temTour = !!TOURS[g.chave];
     var chave = escapar(g.chave);
+    var travado = info.modo !== 'exclusivo';
+
+    function botaoSeg(valor, rotulo) {
+      var marcado = valor === 'pf' ? info.pf : info.pj;
+      var disponivel = valor === 'pf' ? info.dispPf : info.dispPj;
+      var attrs = ' type="button" class="seg" data-seg="' + valor + '" data-chave="' + chave + '" aria-pressed="' + (marcado ? 'true' : 'false') + '"';
+      if (!disponivel) attrs += ' disabled';
+      else if (travado) attrs += ' style="cursor:default"';
+      return '<button' + attrs + '>' + rotulo + '</button>';
+    }
 
     var segmentos =
       '<div class="card__seg" role="group" aria-label="Tipo de cliente">' +
-        '<button type="button" class="seg" data-seg="pf" data-chave="' + chave + '" aria-pressed="' + (sel.pf ? 'true' : 'false') + '"' + (disp.pf ? '' : ' disabled') + '>Pessoa Física</button>' +
-        '<button type="button" class="seg" data-seg="pj" data-chave="' + chave + '" aria-pressed="' + (sel.pj ? 'true' : 'false') + '"' + (disp.pj ? '' : ' disabled') + '>Pessoa Jurídica</button>' +
+        botaoSeg('pf', 'Pessoa Física') +
+        botaoSeg('pj', 'Pessoa Jurídica') +
       '</div>';
 
     var corpo = document.createElement('div');
@@ -535,11 +548,11 @@
   function abrirPlanos(chave, abaInicial) {
     var g = estado.grupos.filter(function (x) { return x.chave === chave; })[0];
     if (!g) return;
-    var sel = selecaoSegmento(g);
-    var lista = versoesDoSegmento(g, sel);
+    var info = infoSegmento(g);
+    var lista = versoesDoPublico(g, info);
     if (!lista.length) lista = g.versoes;
     g.ativas = lista;
-    g.publico = rotuloPublico(sel);
+    g.publico = rotuloPublico(info);
 
     estado.grupo = g;
     estado.versaoId = (versaoMaisBarata(lista) || g.versaoMenor).id;
@@ -562,12 +575,11 @@
       if (seg.disabled) return;
       var g = estado.grupos.filter(function (x) { return x.chave === seg.dataset.chave; })[0];
       if (!g) return;
-      var sel = selecaoSegmento(g);
+      var info = infoSegmento(g);
+      if (info.modo !== 'exclusivo') return;
       var alvo = seg.dataset.seg;
-      var outro = alvo === 'pf' ? 'pj' : 'pf';
-      if (!sel[alvo]) sel[alvo] = true;
-      else if (sel[outro]) sel[alvo] = false;
-      if (!sel.pf && !sel.pj) sel[alvo] = true;
+      if (estado.seg[g.chave] === alvo) return;
+      estado.seg[g.chave] = alvo;
       renderizar();
       return;
     }
