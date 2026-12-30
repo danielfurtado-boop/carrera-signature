@@ -1,19 +1,27 @@
 #!/usr/bin/env node
 /**
- * Sincroniza as planilhas de planos (Google Sheets) e gera data/planos.json.
+ * Sincroniza as planilhas de planos (Google Sheets), espelha as fotos dos carros
+ * para assets/carros/ e gera data/planos.json e data/fotos.json.
  *
- * A foto de cada carro é a própria URL da coluna `imagem` da planilha.
  * Uso: node scripts/sync.mjs   (Node 18+, sem dependências externas)
  */
 
-import { mkdir, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { access, mkdir, readFile, readdir, unlink, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SAIDA = join(RAIZ, 'data', 'planos.json');
+const MANIFESTO = join(RAIZ, 'data', 'fotos.json');
+const DIR_FOTOS = join(RAIZ, 'assets', 'carros');
+const CAMINHO_FOTOS = 'assets/carros';
 
-/** marcaPadrao é usada quando não dá para descobrir a marca no texto. */
+/** Travas: interrompem o sync antes de gravar se os dados parecerem quebrados. */
+const QUEDA_MAXIMA = 0.8;   // o total de versões não pode cair mais de 20%
+const PRECO_MAXIMO = 0.3;   // nenhum preço pode variar mais de 30%
+const PRAZO_FOTO_MS = 15000;
+
 const MARCAS = [
   { id: 'vw-pf', nome: 'Volkswagen PF', marcaPadrao: 'Volkswagen', planilha: '1PfEemQ0vJ4TlS-q-x9hfU-IK1AqUVPun8It_Wi7pzgE', gid: '2034069788' },
   { id: 'vw-pj', nome: 'Volkswagen PJ', marcaPadrao: 'Volkswagen', planilha: '1puuB21uOsC8-UXe4MpuGE_oSpgyj-tyoihT6u68InMk', gid: '0' },
@@ -173,10 +181,100 @@ function separarMarcaModelo(nomeBruto, marcaPadrao) {
   return { marcaCarro, modelo: ajustarCaixa(modeloBase) };
 }
 
+/* ---------- fotos ---------- */
+
+async function arquivoExiste(caminho) {
+  try { await access(caminho); return true; } catch { return false; }
+}
+
+async function lerManifesto() {
+  try {
+    const bruto = JSON.parse(await readFile(MANIFESTO, 'utf8'));
+    if (bruto && typeof bruto === 'object' && !Array.isArray(bruto)) return bruto;
+  } catch { /* primeiro run */ }
+  return {};
+}
+
+function baseDoArquivo(url) {
+  try {
+    const nome = new URL(url).pathname.split('/').pop() || '';
+    return slug(nome.replace(/\.[a-z0-9]+$/i, '')) || 'foto';
+  } catch {
+    return 'foto';
+  }
+}
+
+async function baixarFoto(url) {
+  const resposta = await fetch(url, {
+    redirect: 'follow',
+    signal: AbortSignal.timeout(PRAZO_FOTO_MS),
+    headers: { 'user-agent': 'carrera-signature-sync/1.0' }
+  });
+  if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
+  const tipo = (resposta.headers.get('content-type') || '').toLowerCase();
+  if (!/^image\//.test(tipo)) throw new Error(`resposta não é imagem (${tipo || 'sem tipo'})`);
+  const bytes = Buffer.from(await resposta.arrayBuffer());
+  if (!bytes.length) throw new Error('imagem vazia');
+  const ext = tipo.includes('jpeg') || tipo.includes('jpg') ? 'jpg'
+    : tipo.includes('webp') ? 'webp'
+    : tipo.includes('gif') ? 'gif'
+    : 'png';
+  return { bytes, ext };
+}
+
+/* ---------- sync ---------- */
+
 async function sincronizar() {
   const versoes = [];
   const problemas = [];
+  const avisos = [];
   const ids = new Set();
+
+  const manifestoAnterior = await lerManifesto();
+  const manifesto = {};
+  const fotosPorUrl = new Map();
+  const arquivoPorSha = new Map();
+  for (const item of Object.values(manifestoAnterior)) {
+    if (item && item.sha && item.arquivo) arquivoPorSha.set(item.sha, item.arquivo);
+  }
+
+  /**
+   * Devolve o caminho local da foto. Se a URL já foi baixada antes, reaproveita
+   * o arquivo sem tocar na rede. Se baixar falhar, usa a cópia local anterior
+   * quando existir; senão devolve vazio e o cartão mostra o nome do carro.
+   */
+  async function garantirFoto(url) {
+    if (fotosPorUrl.has(url)) return fotosPorUrl.get(url);
+
+    const anterior = manifestoAnterior[url];
+    if (anterior && anterior.arquivo && await arquivoExiste(join(RAIZ, anterior.arquivo))) {
+      manifesto[url] = anterior;
+      const r = { imagem: anterior.arquivo };
+      fotosPorUrl.set(url, r);
+      return r;
+    }
+
+    try {
+      const { bytes, ext } = await baixarFoto(url);
+      const sha = createHash('sha1').update(bytes).digest('hex');
+      let arquivo = arquivoPorSha.get(sha);
+      if (!arquivo) {
+        arquivo = `${CAMINHO_FOTOS}/${baseDoArquivo(url)}-${sha.slice(0, 8)}.${ext}`;
+        await mkdir(DIR_FOTOS, { recursive: true });
+        await writeFile(join(RAIZ, arquivo), bytes);
+        arquivoPorSha.set(sha, arquivo);
+      }
+      manifesto[url] = { arquivo, sha };
+      const r = { imagem: arquivo };
+      fotosPorUrl.set(url, r);
+      return r;
+    } catch (erro) {
+      avisos.push(`foto não baixada (${erro.message}): ${url}`);
+      const r = { imagem: '' };
+      fotosPorUrl.set(url, r);
+      return r;
+    }
+  }
 
   for (const marca of MARCAS) {
     let linhas;
@@ -241,7 +339,9 @@ async function sincronizar() {
       const { marcaCarro, modelo } = separarMarcaModelo(modeloBruto, marca.marcaPadrao);
       if (!modelo) continue;
 
-      const imagem = pegar(colunas.imagem);
+      const imagemOriginal = pegar(colunas.imagem);
+      const foto = /^https?:\/\//i.test(imagemOriginal) ? await garantirFoto(imagemOriginal) : { imagem: '' };
+
       const disponivel = lerDisponibilidade(colunas.disp == null ? '' : linha[colunas.disp]);
 
       let id = `${marca.id}-${slug(marcaCarro)}-${slug(modelo)}-${slug(descricao)}`;
@@ -256,17 +356,19 @@ async function sincronizar() {
         modelo,
         versao: versaoBruta,
         descricao,
-        imagem: /^https?:\/\//i.test(imagem) ? imagem : '',
+        imagem: foto.imagem,
         disponivel,
         ofertas
       });
       contagemMarca++;
     }
+
+    if (contagemMarca === 0) problemas.push(`${marca.nome}: nenhuma versão lida`);
     console.log(`${marca.nome}: ${contagemMarca} versões`);
   }
 
   if (problemas.length) {
-    console.error('\nFalha ao ler algumas planilhas (nada foi gravado):');
+    console.error('\nFalha ao ler as planilhas (nada foi gravado):');
     for (const p of problemas) console.error(' - ' + p);
     process.exit(1);
   }
@@ -282,8 +384,45 @@ async function sincronizar() {
     a.descricao.localeCompare(b.descricao, 'pt-BR')
   );
 
+  /* ---------- travas contra dado quebrado ---------- */
+
+  let anterior = null;
+  try { anterior = JSON.parse(await readFile(SAIDA, 'utf8')); } catch { /* primeiro run */ }
+
+  if (anterior && Array.isArray(anterior.versoes) && anterior.versoes.length) {
+    if (versoes.length < anterior.versoes.length * QUEDA_MAXIMA) {
+      problemas.push(`total de versões caiu de ${anterior.versoes.length} para ${versoes.length} (mais de 20%)`);
+    }
+    const precoAnterior = new Map();
+    for (const v of anterior.versoes) {
+      for (const o of v.ofertas || []) precoAnterior.set(`${v.id}|${o[0]}|${o[1]}`, o[2]);
+    }
+    let variacoes = 0;
+    for (const v of versoes) {
+      for (const o of v.ofertas) {
+        const antes = precoAnterior.get(`${v.id}|${o[0]}|${o[1]}`);
+        if (antes == null || antes === 0) continue;
+        if (Math.abs(o[2] - antes) / antes > PRECO_MAXIMO) {
+          if (variacoes < 10) problemas.push(`${v.descricao} (${o[0]} km / ${o[1]} meses): R$ ${antes} → R$ ${o[2]}`);
+          variacoes++;
+        }
+      }
+    }
+    if (variacoes > 10) problemas.push(`... e mais ${variacoes - 10} variações de preço acima de 30%`);
+  }
+
+  if (problemas.length) {
+    console.error('\nOs dados mudaram de um jeito suspeito (nada foi gravado):');
+    for (const p of problemas) console.error(' - ' + p);
+    process.exit(1);
+  }
+
+  /* ---------- saída ---------- */
+
   const marcas = MARCAS.filter((m) => versoes.some((v) => v.marcaId === m.id)).map((m) => ({ id: m.id, nome: m.nome }));
-  const atualizadoEm = new Date().toISOString();
+
+  const iguais = !!(anterior && anterior.atualizadoEm && JSON.stringify(anterior.versoes) === JSON.stringify(versoes));
+  const atualizadoEm = iguais ? anterior.atualizadoEm : new Date().toISOString();
 
   const saida = [
     '{',
@@ -298,7 +437,25 @@ async function sincronizar() {
 
   await mkdir(dirname(SAIDA), { recursive: true });
   await writeFile(SAIDA, saida, 'utf8');
+
+  const linhasManifesto = Object.keys(manifesto).sort().map((url) => `  ${JSON.stringify(url)}: ${JSON.stringify(manifesto[url])}`);
+  await writeFile(MANIFESTO, ['{', linhasManifesto.join(',\n'), '}', ''].join('\n'), 'utf8');
+
+  // remove fotos que não são mais usadas
+  const usados = new Set(Object.values(manifesto).map((item) => item.arquivo.replace(`${CAMINHO_FOTOS}/`, '')));
+  if (await arquivoExiste(DIR_FOTOS)) {
+    for (const nome of await readdir(DIR_FOTOS)) {
+      if (!usados.has(nome)) await unlink(join(DIR_FOTOS, nome));
+    }
+  }
+
   console.log(`\ndata/planos.json gravado com ${versoes.length} versões e ${marcas.length} marcas.`);
+  console.log(`data/fotos.json com ${Object.keys(manifesto).length} fotos espelhadas em ${CAMINHO_FOTOS}/.`);
+  if (iguais) console.log('Nenhum dado mudou: carimbo de atualização mantido.');
+  if (avisos.length) {
+    console.warn('\nAvisos de foto (essas ficaram sem imagem local):');
+    [...new Set(avisos)].forEach((a) => console.warn(' - ' + a));
+  }
 }
 
 sincronizar().catch((erro) => {
