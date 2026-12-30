@@ -44,12 +44,13 @@ Cada item de `versoes`:
 
 ```json
 {"id":"vw-pf-volkswagen-t-cross-…","marcaId":"vw-pf","marcaNome":"Volkswagen PF",
- "marcaCarro":"Volkswagen","modelo":"T-Cross",
+ "segmento":"pf","marcaCarro":"Volkswagen","modelo":"T-Cross",
  "descricao":"T-Cross 1.0 200 TSI Auto 26/26",
  "imagem":"assets/carros/t-cross-200-1a2b3c4d.png",
  "disponivel":true,"ofertas":[[500,12,2549],[1000,12,2569]]}
 ```
 
+- `segmento` é `pf`, `pj` ou `ambos`. Vem da planilha de origem: `vw-pf` é pessoa física, `vw-pj` é pessoa jurídica, as demais planilhas valem para os dois públicos.
 - `marcaCarro` é a marca do carro (Volkswagen, Chevrolet, Fiat, Geely…) e `modelo` é o nome curto do carro (Onix, Mobi, T-Cross, EX2). O cartão mostra `marcaCarro + modelo`.
 - `ofertas` é `[km por mês, prazo em meses, mensalidade em R$]`.
 - `imagem` é o caminho local da foto em `assets/carros/`. A página não aponta para o link da planilha.
@@ -74,11 +75,12 @@ O carimbo `atualizadoEm` só muda quando os dados mudam — sem isso o workflow 
 
 ## Regras da página
 
-- O cartão mostra um item por carro (marca + modelo) e o menor preço entre as versões **disponíveis**.
+- O cartão mostra um item por carro (marca + modelo) e o menor preço entre as versões **disponíveis** do público selecionado.
+- Cada cartão tem dois botões, **Pessoa Física** e **Pessoa Jurídica**. Onde só existe um público, o outro fica desabilitado. Onde os dois valem, os dois ficam acesos e o preço é o menor entre eles; clicar em um filtra para aquele público e clicar de novo volta ao dois.
 - Sempre exibe a quantidade de versões abaixo do botão "Ver planos", inclusive quando é 1.
 - Filtros: marca do carro (pills), busca por nome e faixa de valor mensal.
 - A grade mostra 12 carros por vez, com botão "Ver mais".
-- O painel só oferece combinações que existem na planilha; quando um km não tem certo prazo, o prazo não aparece.
+- O painel só oferece combinações que existem na planilha; quando um km não tem certo prazo, o prazo não aparece. O painel lista as versões do público selecionado no cartão.
 - Aba "Por orçamento": combinações da versão na faixa e sugestão de outros modelos na mesma faixa.
 - Aba "Tour 360°": vídeo oficial da GWM para o Haval H6.
 - Formulário: etapa 1 explica prazo mínimo de 12 meses e veda motorista de aplicativo; etapa 2 dados; etapa 3 revisão do plano (editável).

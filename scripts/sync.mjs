@@ -22,9 +22,13 @@ const QUEDA_MAXIMA = 0.8;   // o total de versões não pode cair mais de 20%
 const PRECO_MAXIMO = 0.3;   // nenhum preço pode variar mais de 30%
 const PRAZO_FOTO_MS = 15000;
 
+/**
+ * segmento: 'pf' (só pessoa física), 'pj' (só pessoa jurídica) ou 'ambos'.
+ * As planilhas que não dizem PF/PJ valem para os dois públicos.
+ */
 const MARCAS = [
-  { id: 'vw-pf', nome: 'Volkswagen PF', marcaPadrao: 'Volkswagen', planilha: '1PfEemQ0vJ4TlS-q-x9hfU-IK1AqUVPun8It_Wi7pzgE', gid: '2034069788' },
-  { id: 'vw-pj', nome: 'Volkswagen PJ', marcaPadrao: 'Volkswagen', planilha: '1puuB21uOsC8-UXe4MpuGE_oSpgyj-tyoihT6u68InMk', gid: '0' },
+  { id: 'vw-pf', nome: 'Volkswagen PF', marcaPadrao: 'Volkswagen', segmento: 'pf', planilha: '1PfEemQ0vJ4TlS-q-x9hfU-IK1AqUVPun8It_Wi7pzgE', gid: '2034069788' },
+  { id: 'vw-pj', nome: 'Volkswagen PJ', marcaPadrao: 'Volkswagen', segmento: 'pj', planilha: '1puuB21uOsC8-UXe4MpuGE_oSpgyj-tyoihT6u68InMk', gid: '0' },
   { id: 'arval', nome: 'Arval', marcaPadrao: 'Audi', planilha: '12fxyRpNCbUB73I5-rjCEs3d_tpg0gYw0Ihd87KiCWOg', gid: '691004799' },
   { id: 'assine-car', nome: 'Assine Car', marcaPadrao: '', planilha: '1l6exo6brmYVMm-16zhIt7MDiJp7YxGrGZd2-kYk4a7k', gid: '1489579420' },
   { id: 'gac', nome: 'GAC', marcaPadrao: 'GAC', planilha: '1xvD_QyO9opePn2X-Z2fHZGySOPm9AgQ7EbUcwoddjPo', gid: '676006877' },
@@ -352,6 +356,7 @@ async function sincronizar() {
         id,
         marcaId: marca.id,
         marcaNome: marca.nome,
+        segmento: marca.segmento || 'ambos',
         marcaCarro,
         modelo,
         versao: versaoBruta,
