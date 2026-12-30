@@ -60,7 +60,8 @@ section[id]{scroll-margin-top:calc(var(--topbar) + 12px)}
 .secao__apoio{color:var(--texto-suave);font-size:1.05rem;margin:0}
 .secao--escura .secao__apoio{color:#C9C9C6}
 .olho{text-transform:uppercase;letter-spacing:.16em;font-size:.78rem;font-weight:700;color:var(--ouro);margin:0}
-.secao--escura .olho,.hero-faixa .olho{color:var(--ouro-claro)}
+.secao--escura .olho{color:var(--ouro-claro)}
+.hero-faixa .olho{color:var(--ouro-claro)}
 .secao__acao{margin-top:44px}
 @media(max-width:760px){.secao{padding:68px 0}}
 
@@ -88,13 +89,22 @@ section[id]{scroll-margin-top:calc(var(--topbar) + 12px)}
 .card__foto--vazia{background:linear-gradient(135deg,#EFEFED,#DEDEDA);color:var(--cinza);font-weight:700;text-align:center;padding:16px;font-size:.95rem}
 .card__corpo{padding:18px 18px 20px;display:flex;flex-direction:column;gap:4px;flex:1}
 .card__modelo{font-size:1.3rem;margin:0}
-.card__versao{font-size:.84rem;color:var(--texto-suave);margin:0 0 10px}
+.card__versao{font-size:.84rem;color:var(--texto-suave);margin:0 0 6px}
 .card__preco{margin:0;font-size:.78rem;color:var(--texto-suave)}
 .card__preco strong{font-size:1.6rem;color:var(--grafite);display:inline-block;margin:0 2px;letter-spacing:-.01em}
 .card__acoes{margin-top:auto}
 .card__nota{display:block;text-align:center;font-size:.8rem;color:var(--texto-suave);margin-top:8px}
 .card__tour{display:block;width:100%;margin:10px 0 0;padding:0;background:none;border:0;font:inherit;font-size:.82rem;font-weight:600;color:var(--ouro-esc);text-decoration:underline;cursor:pointer;text-align:center}
 .card__tour:hover{color:var(--grafite)}
+
+/* público: pessoa física / jurídica */
+.card__seg{display:flex;gap:6px;margin:0 0 10px}
+.seg{flex:1 1 0;min-width:0;border:1px solid var(--linha);background:#fff;color:var(--texto-suave);border-radius:999px;padding:6px 8px;font:inherit;font-size:.74rem;font-weight:600;line-height:1.2;cursor:pointer}
+.seg:hover:not(:disabled){border-color:var(--cinza-claro)}
+.seg[aria-pressed="true"]{background:var(--grafite);border-color:var(--grafite);color:#fff}
+.seg:disabled{opacity:.38;cursor:not-allowed;text-decoration:line-through}
+.seg[aria-pressed="true"]:disabled{text-decoration:none;opacity:.6}
+@media(max-width:360px){.card__seg{flex-wrap:wrap}}
 
 /* tour 360 */
 .tour__video{display:block;width:100%;aspect-ratio:16/9;background:#000;border-radius:12px;object-fit:cover}

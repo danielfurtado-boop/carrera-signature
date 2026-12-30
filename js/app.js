@@ -52,7 +52,7 @@
   var estado = {
     dados: null, grupos: [], marca: 'todas', busca: '', precoMin: null, precoMax: null, visiveis: POR_PAGINA,
     grupo: null, versaoId: null, km: null, prazo: null, aba: 'plano',
-    planoForm: null, travas: 0, tourAtual: null
+    planoForm: null, travas: 0, tourAtual: null, seg: {}
   };
 
   function escapar(t) {
@@ -170,6 +170,60 @@
     });
   }
 
+  /* ---------- público (pessoa física / jurídica) ---------- */
+
+  /** Quais públicos existem neste carro. */
+  function segmentosDisponiveis(g) {
+    var pf = false;
+    var pj = false;
+    g.versoes.forEach(function (v) {
+      var s = v.segmento || 'ambos';
+      if (s === 'pf') pf = true;
+      else if (s === 'pj') pj = true;
+      else { pf = true; pj = true; }
+    });
+    return { pf: pf, pj: pj };
+  }
+
+  /** Seleção atual do carro. Começa com todos os públicos disponíveis ligados. */
+  function selecaoSegmento(g) {
+    var disp = segmentosDisponiveis(g);
+    var sel = estado.seg[g.chave];
+    if (!sel) sel = { pf: disp.pf, pj: disp.pj };
+    if (sel.pf && !disp.pf) sel.pf = false;
+    if (sel.pj && !disp.pj) sel.pj = false;
+    if (!sel.pf && !sel.pj) { sel.pf = disp.pf; sel.pj = disp.pj; }
+    estado.seg[g.chave] = sel;
+    return sel;
+  }
+
+  /** Versões que valem para o público selecionado. */
+  function versoesDoSegmento(g, sel) {
+    return g.versoes.filter(function (v) {
+      var s = v.segmento || 'ambos';
+      if (s === 'pf') return !!sel.pf;
+      if (s === 'pj') return !!sel.pj;
+      return true;
+    });
+  }
+
+  function versaoMaisBarata(lista) {
+    var melhor = null;
+    lista.forEach(function (v) { if (!melhor || v.menor.preco < melhor.menor.preco) melhor = v; });
+    return melhor;
+  }
+
+  function contarVersoes(lista) {
+    var vistas = {};
+    lista.forEach(function (v) { vistas[v.descricao] = true; });
+    return Object.keys(vistas).length;
+  }
+
+  function rotuloPublico(sel) {
+    if (sel.pf && sel.pj) return 'Pessoa Física e Pessoa Jurídica';
+    return sel.pf ? 'Pessoa Física' : 'Pessoa Jurídica';
+  }
+
   /**
    * Carrega uma imagem como o navegador faria num <img> comum, sem mexer em
    * referrer. Cada tentativa tem um prazo: se a imagem não chegar nem falhar
@@ -207,7 +261,11 @@
   }
 
   function cartao(g) {
-    var v = g.versaoMenor;
+    var disp = segmentosDisponiveis(g);
+    var sel = selecaoSegmento(g);
+    var lista = versoesDoSegmento(g, sel);
+    var v = versaoMaisBarata(lista) || g.versaoMenor;
+
     var artigo = document.createElement('article');
     artigo.className = 'card';
 
@@ -230,18 +288,26 @@
       fotoVazia();
     }
 
-    var qtd = g.versoes.length;
+    var qtd = contarVersoes(lista);
     var nota = qtd === 1 ? '1 versão disponível' : qtd + ' versões disponíveis';
     var temTour = !!TOURS[g.chave];
+    var chave = escapar(g.chave);
+
+    var segmentos =
+      '<div class="card__seg" role="group" aria-label="Tipo de cliente">' +
+        '<button type="button" class="seg" data-seg="pf" data-chave="' + chave + '" aria-pressed="' + (sel.pf ? 'true' : 'false') + '"' + (disp.pf ? '' : ' disabled') + '>Pessoa Física</button>' +
+        '<button type="button" class="seg" data-seg="pj" data-chave="' + chave + '" aria-pressed="' + (sel.pj ? 'true' : 'false') + '"' + (disp.pj ? '' : ' disabled') + '>Pessoa Jurídica</button>' +
+      '</div>';
 
     var corpo = document.createElement('div');
     corpo.className = 'card__corpo';
     corpo.innerHTML =
       '<h3 class="card__modelo">' + escapar(g.titulo) + '</h3>' +
       '<p class="card__versao">' + escapar(v.descricao) + '</p>' +
-      '<p class="card__preco">a partir de <strong>' + fmtPreco(g.menor.preco) + '</strong><span>/mês</span></p>' +
-      '<div class="card__acoes"><button type="button" class="btn btn--ouro btn--bloco" data-abrir="' + escapar(g.chave) + '">Ver planos</button>' +
-      (temTour ? '<button type="button" class="card__tour" data-abrir="' + escapar(g.chave) + '" data-aba="tour">Ver em 360°</button>' : '') +
+      segmentos +
+      '<p class="card__preco">a partir de <strong>' + fmtPreco(g.menor.preco === v.menor.preco ? v.menor.preco : v.menor.preco) + '</strong><span>/mês</span></p>' +
+      '<div class="card__acoes"><button type="button" class="btn btn--ouro btn--bloco" data-abrir="' + chave + '">Ver planos</button>' +
+      (temTour ? '<button type="button" class="card__tour" data-abrir="' + chave + '" data-aba="tour">Ver em 360°</button>' : '') +
       '<span class="card__nota">' + nota + '</span></div>';
 
     artigo.appendChild(foto);
@@ -316,7 +382,8 @@
   function versaoAtual() {
     var g = estado.grupo;
     if (!g) return null;
-    return g.versoes.filter(function (v) { return v.id === estado.versaoId; })[0] || g.versoes[0];
+    var lista = g.ativas || g.versoes;
+    return lista.filter(function (v) { return v.id === estado.versaoId; })[0] || lista[0];
   }
   function kmsDaVersao(v) {
     var set = {};
@@ -332,13 +399,15 @@
   }
 
   function rotuloVersao(v, g) {
-    var iguais = g.versoes.filter(function (x) { return x.descricao === v.descricao; }).length;
+    var lista = (g && g.ativas) || (g && g.versoes) || [];
+    var iguais = lista.filter(function (x) { return x.descricao === v.descricao; }).length;
     return v.descricao + (iguais > 1 ? ' · ' + v.marcaNome : '');
   }
 
   function montarSeletorVersao() {
     var g = estado.grupo;
-    el.seletorVersao.innerHTML = g.versoes.map(function (v) {
+    var lista = g.ativas || g.versoes;
+    el.seletorVersao.innerHTML = lista.map(function (v) {
       return '<option value="' + escapar(v.id) + '">' + escapar(rotuloVersao(v, g)) + ' · a partir de ' + fmtPreco(v.menor.preco) + '/mês</option>';
     }).join('');
     el.seletorVersao.value = estado.versaoId;
@@ -466,11 +535,17 @@
   function abrirPlanos(chave, abaInicial) {
     var g = estado.grupos.filter(function (x) { return x.chave === chave; })[0];
     if (!g) return;
+    var sel = selecaoSegmento(g);
+    var lista = versoesDoSegmento(g, sel);
+    if (!lista.length) lista = g.versoes;
+    g.ativas = lista;
+    g.publico = rotuloPublico(sel);
+
     estado.grupo = g;
-    estado.versaoId = g.versaoMenor.id;
+    estado.versaoId = (versaoMaisBarata(lista) || g.versaoMenor).id;
     estado.km = g.menor.km;
     estado.prazo = g.menor.prazo;
-    el.planosMarca.textContent = 'Carrera Signature';
+    el.planosMarca.textContent = 'Carrera Signature · ' + g.publico;
     el.planosTitulo.textContent = g.titulo;
     montarSeletorVersao();
     montarOpcoesPlano();
@@ -482,6 +557,20 @@
   }
 
   el.grade.addEventListener('click', function (e) {
+    var seg = e.target.closest('[data-seg]');
+    if (seg) {
+      if (seg.disabled) return;
+      var g = estado.grupos.filter(function (x) { return x.chave === seg.dataset.chave; })[0];
+      if (!g) return;
+      var sel = selecaoSegmento(g);
+      var alvo = seg.dataset.seg;
+      var outro = alvo === 'pf' ? 'pj' : 'pf';
+      if (!sel[alvo]) sel[alvo] = true;
+      else if (sel[outro]) sel[alvo] = false;
+      if (!sel.pf && !sel.pj) sel[alvo] = true;
+      renderizar();
+      return;
+    }
     var b = e.target.closest('[data-abrir]');
     if (b) abrirPlanos(b.dataset.abrir, b.dataset.aba || null);
   });
@@ -644,8 +733,9 @@
   }
 
   function versaoDoPlano(id) {
-    var g = estado.planoForm.grupo;
-    return g.versoes.filter(function (v) { return v.id === id; })[0] || g.versoes[0];
+    var p = estado.planoForm;
+    var lista = p.versoes || p.grupo.versoes;
+    return lista.filter(function (v) { return v.id === id; })[0] || lista[0];
   }
 
   function montarRevOpcoes() {
@@ -698,7 +788,8 @@
     }
     if (n === 3) {
       var p = estado.planoForm;
-      el.revVersao.innerHTML = p.grupo.versoes.map(function (v) {
+      var lista = p.versoes || p.grupo.versoes;
+      el.revVersao.innerHTML = lista.map(function (v) {
         return '<option value="' + escapar(v.id) + '">' + escapar(rotuloVersao(v, p.grupo)) + '</option>';
       }).join('');
       el.revVersao.value = p.versaoId;
@@ -726,6 +817,7 @@
   function abrirFormulario() {
     estado.planoForm = {
       grupo: estado.grupo,
+      versoes: estado.grupo.ativas || estado.grupo.versoes,
       versaoId: estado.versaoId,
       km: estado.km,
       prazo: estado.prazo
