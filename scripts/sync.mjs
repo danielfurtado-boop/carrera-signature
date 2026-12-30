@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Sincroniza as planilhas de planos (Google Sheets), espelha as fotos dos carros
- * para assets/carros/ e gera data/planos.json e data/fotos.json.
+ * para assets/carros/ e gera data/planos.json, data/fotos.json e data/variacoes.json.
  *
  * Uso: node scripts/sync.mjs   (Node 18+, sem dependências externas)
  */
@@ -13,13 +13,15 @@ import { fileURLToPath } from 'node:url';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SAIDA = join(RAIZ, 'data', 'planos.json');
+const SAIDA_VARIACOES = join(RAIZ, 'data', 'variacoes.json');
 const MANIFESTO = join(RAIZ, 'data', 'fotos.json');
 const DIR_FOTOS = join(RAIZ, 'assets', 'carros');
 const CAMINHO_FOTOS = 'assets/carros';
 
 /** Travas: interrompem o sync antes de gravar se os dados parecerem quebrados. */
-const QUEDA_MAXIMA = 0.8;   // o total de versões não pode cair mais de 20%
-const PRECO_MAXIMO = 0.3;   // nenhum preço pode variar mais de 30%
+const QUEDA_MAXIMA = 0.8;      // o total de versões não pode cair mais de 20%
+const VARIACAO_MINIMA = 3;     // só entra no alerta do site variação acima de 3%
+const MAX_VARIACOES = 5;       // quantos carros aparecem na faixa amarela
 const PRAZO_FOTO_MS = 15000;
 
 /**
@@ -229,6 +231,56 @@ async function baixarFoto(url) {
   return { bytes, ext };
 }
 
+/* ---------- variações de preço ---------- */
+
+/**
+ * Compara as ofertas de agora com as da execução anterior e devolve os carros
+ * que mais variaram, com o menor preço disponível de cada um. É a fonte da
+ * faixa amarela do site.
+ */
+function calcularVariacoes(versoesNovas, anterior) {
+  if (!anterior || !Array.isArray(anterior.versoes)) return [];
+
+  const antes = new Map();
+  for (const v of anterior.versoes) {
+    if (!v.disponivel) continue;
+    for (const o of v.ofertas || []) antes.set(`${v.id}|${o[0]}|${o[1]}`, o[2]);
+  }
+
+  const carros = new Map();
+  for (const v of versoesNovas) {
+    if (!v.disponivel) continue;
+    const chave = `${v.marcaCarro}|${v.modelo}`;
+    let carro = carros.get(chave);
+    if (!carro) {
+      carro = { titulo: (v.marcaCarro ? v.marcaCarro + ' ' : '') + v.modelo, preco: null, variacao: 0 };
+      carros.set(chave, carro);
+    }
+    for (const o of v.ofertas) {
+      if (carro.preco == null || o[2] < carro.preco) carro.preco = o[2];
+      const velho = antes.get(`${v.id}|${o[0]}|${o[1]}`);
+      if (!velho) continue;
+      const pct = Math.abs((o[2] - velho) / velho) * 100;
+      if (pct > carro.variacao) carro.variacao = pct;
+    }
+  }
+
+  return [...carros.values()]
+    .filter((c) => c.preco != null && c.variacao >= VARIACAO_MINIMA)
+    .sort((a, b) => b.variacao - a.variacao)
+    .slice(0, MAX_VARIACOES)
+    .map((c) => ({ titulo: c.titulo, preco: c.preco, variacao: Number(c.variacao.toFixed(1)) }));
+}
+
+async function lerVariacoes() {
+  try {
+    const bruto = JSON.parse(await readFile(SAIDA_VARIACOES, 'utf8'));
+    return Array.isArray(bruto.itens) ? bruto.itens : [];
+  } catch {
+    return [];
+  }
+}
+
 /* ---------- sync ---------- */
 
 async function sincronizar() {
@@ -387,7 +439,7 @@ async function sincronizar() {
     a.descricao.localeCompare(b.descricao, 'pt-BR')
   );
 
-  /* ---------- travas contra dado quebrado ---------- */
+  /* ---------- trava contra dado quebrado ---------- */
 
   let anterior = null;
   try { anterior = JSON.parse(await readFile(SAIDA, 'utf8')); } catch { /* primeiro run */ }
@@ -396,22 +448,6 @@ async function sincronizar() {
     if (versoes.length < anterior.versoes.length * QUEDA_MAXIMA) {
       problemas.push(`total de versões caiu de ${anterior.versoes.length} para ${versoes.length} (mais de 20%)`);
     }
-    const precoAnterior = new Map();
-    for (const v of anterior.versoes) {
-      for (const o of v.ofertas || []) precoAnterior.set(`${v.id}|${o[0]}|${o[1]}`, o[2]);
-    }
-    let variacoes = 0;
-    for (const v of versoes) {
-      for (const o of v.ofertas) {
-        const antes = precoAnterior.get(`${v.id}|${o[0]}|${o[1]}`);
-        if (antes == null || antes === 0) continue;
-        if (Math.abs(o[2] - antes) / antes > PRECO_MAXIMO) {
-          if (variacoes < 10) problemas.push(`${v.descricao} (${o[0]} km / ${o[1]} meses): R$ ${antes} → R$ ${o[2]}`);
-          variacoes++;
-        }
-      }
-    }
-    if (variacoes > 10) problemas.push(`... e mais ${variacoes - 10} variações de preço acima de 30%`);
   }
 
   if (problemas.length) {
@@ -441,6 +477,14 @@ async function sincronizar() {
   await mkdir(dirname(SAIDA), { recursive: true });
   await writeFile(SAIDA, saida, 'utf8');
 
+  /* ---------- faixa de variações ---------- */
+
+  const variacoes = iguais ? await lerVariacoes() : calcularVariacoes(versoes, anterior);
+  const variacoesJson = JSON.stringify({ atualizadoEm, itens: variacoes }, null, 2) + '\n';
+  let variacoesAnteriores = null;
+  try { variacoesAnteriores = await readFile(SAIDA_VARIACOES, 'utf8'); } catch { /* primeira vez */ }
+  if (variacoesAnteriores !== variacoesJson) await writeFile(SAIDA_VARIACOES, variacoesJson, 'utf8');
+
   const linhasManifesto = Object.keys(manifesto).sort().map((url) => `  ${JSON.stringify(url)}: ${JSON.stringify(manifesto[url])}`);
   await writeFile(MANIFESTO, ['{', linhasManifesto.join(',\n'), '}', ''].join('\n'), 'utf8');
 
@@ -455,6 +499,10 @@ async function sincronizar() {
   console.log(`\ndata/planos.json gravado com ${versoes.length} versões e ${marcas.length} marcas.`);
   console.log(`data/fotos.json com ${Object.keys(manifesto).length} fotos espelhadas em ${CAMINHO_FOTOS}/.`);
   if (iguais) console.log('Nenhum dado mudou: carimbo de atualização mantido.');
+  if (variacoes.length) {
+    console.log('\nMaiores variações da última atualização (faixa do site):');
+    for (const item of variacoes) console.log(` - ${item.titulo}: R$ ${item.preco} (${item.variacao}%)`);
+  }
   if (avisos.length) {
     console.warn('\nAvisos de foto (essas ficaram sem imagem local):');
     [...new Set(avisos)].forEach((a) => console.warn(' - ' + a));
