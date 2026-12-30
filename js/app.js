@@ -5,6 +5,40 @@
   var LIMITE_IMAGEM = 8000;
   var MAX_TENTATIVAS = 3;
 
+  var BASE_GWM = 'https://www.gwmmotors.com.br/content/dam/gwm/pages/br/pt/media-center/modelos/gwm-haval-h6-hev2/';
+
+  var TOURS = [
+    {
+      casa: function (g) { return /h6/i.test(g.modelo) && /haval|gwm/i.test(g.marcaCarro + ' ' + g.modelo); },
+      aviso: 'Fotos e vídeo oficiais da GWM, da versão HEV2 Flex. Cores e equipamentos variam conforme a versão.',
+      versao: /HEV 2/i,
+      prefere: /26\/27/,
+      paradas: [
+        {
+          foto: BASE_GWM + 'alta-hev2-2.jpg',
+          titulo: 'A frente da linha 2027',
+          texto: 'Grade de 87 blocos, faróis em LED e a faixa de luz que atravessa o para-choque.'
+        },
+        {
+          foto: BASE_GWM + 'alta-hev2-1.jpg',
+          titulo: 'Rodas de 18 e molduras em preto',
+          texto: 'O acabamento escuro nas molduras, espelhos e rodas é o que dá o desenho do HEV2.'
+        },
+        {
+          foto: BASE_GWM + 'alta-hev2-4.jpg',
+          titulo: 'Teto solar panorâmico',
+          texto: 'Teto panorâmico elétrico, de série no HEV2, e a traseira com lanternas em LED.'
+        },
+        {
+          foto: BASE_GWM + 'alta-hev2-3.jpg',
+          titulo: 'Porta-malas hands-free',
+          texto: 'Abertura por aproximação, sem usar as mãos, e bancos em couro ecológico preto.'
+        }
+      ],
+      video: BASE_GWM + 'novos/haval-hev2-360.mp4'
+    }
+  ];
+
   var moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
   var numero = new Intl.NumberFormat('pt-BR');
 
@@ -17,11 +51,15 @@
     topbar: $('#topbar'), atualizado: $('#atualizado-em'),
     modalPlanos: $('#modal-planos'), planosMarca: $('#planos-marca'), planosTitulo: $('#planos-titulo'),
     seletorVersao: $('#seletor-versao'), abas: $$('.abas [role="tab"]'),
-    painelPlano: $('#painel-plano'), painelOrcamento: $('#painel-orcamento'),
+    painelPlano: $('#painel-plano'), painelOrcamento: $('#painel-orcamento'), painelTour: $('#painel-tour'), abaTour: $('#aba-tour'),
     selectKm: $('#select-km'), selectPrazo: $('#select-prazo'),
     precoValor: $('#preco-valor'), precoCondicao: $('#preco-condicao'),
     irFormulario: $('#ir-formulario'),
     orcMin: $('#orc-min'), orcMax: $('#orc-max'), orcLista: $('#orc-lista'), orcOutros: $('#orc-outros'),
+    tourFoto: $('#tour-foto'), tourErro: $('#tour-erro'), tourAnt: $('#tour-ant'), tourProx: $('#tour-prox'),
+    tourContador: $('#tour-contador'), tourTitulo: $('#tour-titulo'), tourTexto: $('#tour-texto'),
+    tourPontos: $('#tour-pontos'), tourBtn360: $('#tour-btn360'), tourVideo: $('#tour-video'),
+    tourAviso: $('#tour-aviso'), tourCta: $('#tour-cta'),
     modalForm: $('#modal-formulario'), passosTexto: $('#passos-texto'), passosProgresso: $('#passos-progresso'),
     etapas: $$('.etapa', $('#modal-formulario')),
     elegibilidade: $('#elegibilidade'), negado: $('#negado'), negadoVoltar: $('#negado-voltar'), btnEtapa1: $('#btn-etapa1'),
@@ -38,7 +76,8 @@
   var estado = {
     dados: null, grupos: [], marca: 'todas', busca: '', precoMin: null, precoMax: null, visiveis: POR_PAGINA,
     grupo: null, versaoId: null, km: null, prazo: null, aba: 'plano',
-    planoForm: null, travas: 0
+    planoForm: null, travas: 0,
+    tour: null, tourIndice: 0, tourVideoAberto: false
   };
 
   function escapar(t) {
@@ -157,10 +196,9 @@
   }
 
   /**
-   * Carrega uma imagem como o navegador faria num <img> comum, sem mexer em
-   * referrer. Cada tentativa tem um prazo: se a imagem não chegar nem falhar
-   * em LIMITE_IMAGEM ms, a tentativa é abandonada e outra começa com um
-   * parâmetro novo para evitar resposta negativa em cache.
+   * Carrega uma imagem como o navegador faria num <img> comum. Cada tentativa
+   * tem um prazo: se não chegar nem falhar em LIMITE_IMAGEM ms, é abandonada e
+   * outra começa com um parâmetro novo, evitando resposta negativa em cache.
    */
   function carregarFoto(url, aoCarregar, aoFalhar) {
     var tentativa = 0;
@@ -192,6 +230,11 @@
     tentar();
   }
 
+  function acharTour(g) {
+    for (var i = 0; i < TOURS.length; i++) { if (TOURS[i].casa(g)) return TOURS[i]; }
+    return null;
+  }
+
   function cartao(g) {
     var v = g.versaoMenor;
     var artigo = document.createElement('article');
@@ -218,6 +261,7 @@
 
     var qtd = g.versoes.length;
     var nota = qtd === 1 ? '1 versão disponível' : qtd + ' versões disponíveis';
+    var temTour = !!acharTour(g);
 
     var corpo = document.createElement('div');
     corpo.className = 'card__corpo';
@@ -226,6 +270,7 @@
       '<p class="card__versao">' + escapar(v.descricao) + '</p>' +
       '<p class="card__preco">a partir de <strong>' + fmtPreco(g.menor.preco) + '</strong><span>/mês</span></p>' +
       '<div class="card__acoes"><button type="button" class="btn btn--ouro btn--bloco" data-abrir="' + escapar(g.chave) + '">Ver planos</button>' +
+      (temTour ? '<button type="button" class="card__tour" data-tour="' + escapar(g.chave) + '">Tour 360°</button>' : '') +
       '<span class="card__nota">' + nota + '</span></div>';
 
     artigo.appendChild(foto);
@@ -293,6 +338,114 @@
     }
   });
 
+  /* ---------- tour ---------- */
+
+  function fecharVideoTour() {
+    estado.tourVideoAberto = false;
+    el.tourVideo.innerHTML = '';
+    el.tourVideo.hidden = true;
+    el.tourBtn360.textContent = 'Ver o carro em 360°';
+  }
+
+  function montarPontosTour() {
+    var tour = estado.tour;
+    el.tourPontos.innerHTML = '';
+    if (!tour) return;
+    tour.paradas.forEach(function (p, i) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'tour__ponto';
+      b.setAttribute('aria-label', 'Foto ' + (i + 1) + ' de ' + tour.paradas.length);
+      b.setAttribute('aria-selected', i === estado.tourIndice ? 'true' : 'false');
+      b.addEventListener('click', function () { mostrarParada(i); });
+      el.tourPontos.appendChild(b);
+    });
+  }
+
+  function mostrarParada(indice) {
+    var tour = estado.tour;
+    if (!tour) return;
+    var total = tour.paradas.length;
+    estado.tourIndice = (indice + total) % total;
+    var parada = tour.paradas[estado.tourIndice];
+
+    el.tourFoto.hidden = false;
+    el.tourErro.hidden = true;
+    el.tourTitulo.textContent = parada.titulo;
+    el.tourTexto.textContent = parada.texto;
+    el.tourContador.textContent = (estado.tourIndice + 1) + ' / ' + total;
+
+    $$('.tour__ponto', el.tourPontos).forEach(function (p, i) {
+      p.setAttribute('aria-selected', i === estado.tourIndice ? 'true' : 'false');
+    });
+
+    carregarFoto(parada.foto, function (sonda) {
+      el.tourFoto.src = sonda.src;
+      el.tourFoto.alt = parada.titulo;
+      el.tourFoto.hidden = false;
+      el.tourErro.hidden = true;
+    }, function () {
+      el.tourFoto.hidden = true;
+      el.tourErro.hidden = false;
+    });
+  }
+
+  function montarTour(g) {
+    var tour = acharTour(g);
+    estado.tour = tour;
+    estado.tourIndice = 0;
+    fecharVideoTour();
+
+    if (el.abaTour) el.abaTour.hidden = !tour;
+    if (el.painelTour) el.painelTour.hidden = true;
+    if (!tour) return;
+
+    el.tourAviso.textContent = tour.aviso;
+    el.tourBtn360.hidden = !tour.video;
+    montarPontosTour();
+    mostrarParada(0);
+  }
+
+  el.tourAnt.addEventListener('click', function () { mostrarParada(estado.tourIndice - 1); });
+  el.tourProx.addEventListener('click', function () { mostrarParada(estado.tourIndice + 1); });
+
+  el.tourBtn360.addEventListener('click', function () {
+    if (!estado.tour || !estado.tour.video) return;
+    if (estado.tourVideoAberto) { fecharVideoTour(); return; }
+
+    var v = document.createElement('video');
+    v.className = 'tour__player';
+    v.controls = true;
+    v.autoplay = true;
+    v.muted = true;
+    v.loop = true;
+    v.playsInline = true;
+    v.preload = 'metadata';
+    v.poster = estado.tour.paradas[0].foto;
+    v.src = estado.tour.video;
+    el.tourVideo.innerHTML = '';
+    el.tourVideo.appendChild(v);
+    el.tourVideo.hidden = false;
+    estado.tourVideoAberto = true;
+    el.tourBtn360.textContent = 'Fechar 360°';
+  });
+
+  el.tourCta.addEventListener('click', function () {
+    var g = estado.grupo;
+    if (!g) return;
+    var tour = estado.tour;
+    var alvo = null;
+    if (tour && tour.versao) {
+      var candidatas = g.versoes.filter(function (v) { return tour.versao.test(v.descricao) && !/blindad/i.test(v.descricao); });
+      alvo = (tour.prefere ? candidatas.filter(function (v) { return tour.prefere.test(v.descricao); })[0] : null) || candidatas[0];
+    }
+    if (!alvo) alvo = g.versaoMenor;
+    estado.versaoId = alvo.id;
+    estado.km = alvo.menor.km;
+    estado.prazo = alvo.menor.prazo;
+    abrirFormulario();
+  });
+
   /* ---------- painel de planos ---------- */
 
   function versaoAtual() {
@@ -343,11 +496,15 @@
   }
 
   function abrirAba(nome) {
+    if (nome === 'tour' && !estado.tour) nome = 'plano';
     estado.aba = nome;
     el.abas.forEach(function (b) { b.setAttribute('aria-selected', b.dataset.aba === nome ? 'true' : 'false'); });
     el.painelPlano.hidden = nome !== 'plano';
     el.painelOrcamento.hidden = nome !== 'orcamento';
+    if (el.painelTour) el.painelTour.hidden = nome !== 'tour';
     if (nome === 'orcamento') renderizarOrcamento();
+    if (nome !== 'tour') fecharVideoTour();
+    if (nome === 'tour' && estado.tour) mostrarParada(estado.tourIndice);
   }
 
   function renderizarOrcamento() {
@@ -407,6 +564,7 @@
     el.planosTitulo.textContent = g.titulo;
     montarSeletorVersao();
     montarOpcoesPlano();
+    montarTour(g);
     el.orcMin.value = '';
     el.orcMax.value = '';
     abrirAba('plano');
@@ -414,6 +572,8 @@
   }
 
   el.grade.addEventListener('click', function (e) {
+    var t = e.target.closest('[data-tour]');
+    if (t) { abrirPlanos(t.dataset.tour); abrirAba('tour'); return; }
     var b = e.target.closest('[data-abrir]');
     if (b) abrirPlanos(b.dataset.abrir);
   });
