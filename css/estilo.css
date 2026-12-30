@@ -25,6 +25,15 @@ section[id]{scroll-margin-top:calc(var(--topbar) + 12px)}
 @media(max-width:900px){.topbar__nav{display:none}.topbar__linha{justify-content:space-between}}
 @media(max-width:700px){:root{--topbar:96px}.topbar__marca img{height:68px}}
 
+/* faixa de preços atualizados */
+.alerta-preco{background:#FFE9A8;color:#4A3A0F;border-bottom:1px solid #E7C868}
+.alerta-preco__linha{display:flex;align-items:center;gap:8px 16px;padding:11px 0;flex-wrap:wrap}
+.alerta-preco__selo{font-size:.72rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#7A5B0B;white-space:nowrap}
+.alerta-preco__itens{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:.9rem}
+.alerta-preco__item{white-space:nowrap}
+.alerta-preco__item strong{font-weight:700}
+@media(max-width:760px){.alerta-preco__linha{padding:9px 0}.alerta-preco__itens{flex-wrap:nowrap;overflow-x:auto;width:100%;padding-bottom:2px}.alerta-preco__item{flex:0 0 auto}}
+
 /* banner */
 .hero{background:var(--grafite-900);overflow:hidden}
 .hero__foto{display:block}
