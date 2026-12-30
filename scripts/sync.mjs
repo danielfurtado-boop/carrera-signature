@@ -24,15 +24,18 @@ const PRAZO_FOTO_MS = 15000;
 
 /**
  * segmento: 'pf' (só pessoa física), 'pj' (só pessoa jurídica) ou 'ambos'.
- * As planilhas que não dizem PF/PJ valem para os dois públicos.
+ * Regra do negócio:
+ *  - GM Fleet e Arval: só PJ
+ *  - Volkswagen: preços separados (vw-pf e vw-pj)
+ *  - as demais planilhas: mesmo preço para pessoa física e jurídica
  */
 const MARCAS = [
   { id: 'vw-pf', nome: 'Volkswagen PF', marcaPadrao: 'Volkswagen', segmento: 'pf', planilha: '1PfEemQ0vJ4TlS-q-x9hfU-IK1AqUVPun8It_Wi7pzgE', gid: '2034069788' },
   { id: 'vw-pj', nome: 'Volkswagen PJ', marcaPadrao: 'Volkswagen', segmento: 'pj', planilha: '1puuB21uOsC8-UXe4MpuGE_oSpgyj-tyoihT6u68InMk', gid: '0' },
-  { id: 'arval', nome: 'Arval', marcaPadrao: 'Audi', planilha: '12fxyRpNCbUB73I5-rjCEs3d_tpg0gYw0Ihd87KiCWOg', gid: '691004799' },
+  { id: 'arval', nome: 'Arval', marcaPadrao: 'Audi', segmento: 'pj', planilha: '12fxyRpNCbUB73I5-rjCEs3d_tpg0gYw0Ihd87KiCWOg', gid: '691004799' },
   { id: 'assine-car', nome: 'Assine Car', marcaPadrao: '', planilha: '1l6exo6brmYVMm-16zhIt7MDiJp7YxGrGZd2-kYk4a7k', gid: '1489579420' },
   { id: 'gac', nome: 'GAC', marcaPadrao: 'GAC', planilha: '1xvD_QyO9opePn2X-Z2fHZGySOPm9AgQ7EbUcwoddjPo', gid: '676006877' },
-  { id: 'gm-fleet', nome: 'GM Fleet', marcaPadrao: 'Chevrolet', planilha: '1AZiK2C7FjZ_-lNSJ-3fICfWB7hzRnEU8a_WCGgmubak', gid: '1332991446' },
+  { id: 'gm-fleet', nome: 'GM Fleet', marcaPadrao: 'Chevrolet', segmento: 'pj', planilha: '1AZiK2C7FjZ_-lNSJ-3fICfWB7hzRnEU8a_WCGgmubak', gid: '1332991446' },
   { id: 'gwm', nome: 'GWM', marcaPadrao: 'GWM', planilha: '1y9wBzxq6mb3OItBQ6IjrOpGW2t5QV8EADekDfLtkbRw', gid: '676006877' },
   { id: 'nissan', nome: 'Nissan', marcaPadrao: 'Nissan', planilha: '1pmK--_5SGVKW-LRXUK7TIjptP5DNxfYQMHS-cXA_rzw', gid: '1044813671' },
   { id: 'renault', nome: 'Renault', marcaPadrao: 'Renault', planilha: '1DCdRVsXEhDoelR9emH7q2J1vFnvAu4EDc6Lm-wceWZM', gid: '1489579420' },
@@ -242,11 +245,6 @@ async function sincronizar() {
     if (item && item.sha && item.arquivo) arquivoPorSha.set(item.sha, item.arquivo);
   }
 
-  /**
-   * Devolve o caminho local da foto. Se a URL já foi baixada antes, reaproveita
-   * o arquivo sem tocar na rede. Se baixar falhar, usa a cópia local anterior
-   * quando existir; senão devolve vazio e o cartão mostra o nome do carro.
-   */
   async function garantirFoto(url) {
     if (fotosPorUrl.has(url)) return fotosPorUrl.get(url);
 
