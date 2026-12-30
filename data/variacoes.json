@@ -1,0 +1,30 @@
+{
+  "atualizadoEm": "2026-12-30T20:45:38.487Z",
+  "itens": [
+    {
+      "titulo": "Volkswagen Tiguan",
+      "preco": 5979,
+      "variacao": 39.5
+    },
+    {
+      "titulo": "Volkswagen T-Cross",
+      "preco": 2779,
+      "variacao": 19.1
+    },
+    {
+      "titulo": "Nissan Kicks",
+      "preco": 2899,
+      "variacao": 11.7
+    },
+    {
+      "titulo": "Volkswagen Tera",
+      "preco": 2379,
+      "variacao": 11.1
+    },
+    {
+      "titulo": "Volkswagen Saveiro",
+      "preco": 2279,
+      "variacao": 10.2
+    }
+  ]
+}
