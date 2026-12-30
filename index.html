@@ -217,6 +217,7 @@
       <div class="abas" role="tablist" aria-label="Como escolher o plano">
         <button type="button" role="tab" id="aba-plano" aria-controls="painel-plano" aria-selected="true" data-aba="plano">Por plano</button>
         <button type="button" role="tab" id="aba-orcamento" aria-controls="painel-orcamento" aria-selected="false" data-aba="orcamento">Por orçamento</button>
+        <button type="button" role="tab" id="aba-tour" aria-controls="painel-tour" aria-selected="false" data-aba="tour" hidden>Tour</button>
       </div>
 
       <section id="painel-plano" role="tabpanel" aria-labelledby="aba-plano" class="aba">
@@ -247,6 +248,29 @@
         <div id="orc-lista"></div>
         <h3 class="aba__titulo">Outros modelos nesta faixa</h3>
         <div id="orc-outros"></div>
+      </section>
+
+      <section id="painel-tour" role="tabpanel" aria-labelledby="aba-tour" class="aba" hidden>
+        <div class="tour">
+          <div class="tour__palco">
+            <img class="tour__foto" id="tour-foto" alt="">
+            <p class="tour__erro" id="tour-erro" hidden>Não foi possível carregar esta foto agora.</p>
+            <button type="button" class="tour__seta tour__seta--ant" id="tour-ant" aria-label="Foto anterior">‹</button>
+            <button type="button" class="tour__seta tour__seta--prox" id="tour-prox" aria-label="Próxima foto">›</button>
+            <span class="tour__contador" id="tour-contador"></span>
+          </div>
+          <div class="tour__legenda">
+            <h3 id="tour-titulo"></h3>
+            <p id="tour-texto"></p>
+          </div>
+          <div class="tour__pontos" id="tour-pontos"></div>
+          <div class="tour__360">
+            <button type="button" class="btn btn--linha btn--bloco" id="tour-btn360">Ver o carro em 360°</button>
+            <div class="tour__video" id="tour-video" hidden></div>
+          </div>
+          <p class="tour__aviso" id="tour-aviso"></p>
+          <button type="button" class="btn btn--ouro btn--bloco" id="tour-cta">Quero este</button>
+        </div>
       </section>
     </div>
   </div>
